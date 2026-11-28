@@ -600,11 +600,10 @@ async function buildDiscordActivity(rpc: RpcResponse): Promise<DiscordActivity> 
     }
 
     // Resolve Large Image and Small Icon with Discord Asset system
-    // Respect independent enable/disable toggles (largeImageEnabled and smallImageEnabled)
+    // Note: smallImageEnabled is a website-only visibility setting; Discord always keeps the configured small icon intact.
     const isLargeEnabled = largeImageEnabled !== false;
-    const isSmallEnabled = smallImageEnabled !== false;
     const hasLarge = Boolean(isLargeEnabled && rpc.largeImage && rpc.largeImage.trim());
-    const hasSmall = Boolean(isSmallEnabled && rpc.smallImage && rpc.smallImage.trim());
+    const hasSmall = Boolean(rpc.smallImage && rpc.smallImage.trim());
 
     if (hasLarge || hasSmall) {
         activity.assets = {};

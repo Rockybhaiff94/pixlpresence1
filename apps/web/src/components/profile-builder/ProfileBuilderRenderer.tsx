@@ -1526,7 +1526,9 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           const resolvedSrc = activeLive
             ? isSmallBinding
               ? activeLive.smallImage ||
-                (node.config.rpcDataSource === "custom" ? node.config.appIcon || node.config.src : "")
+                (activeLive.activitySource !== "custom" && node.config.rpcDataSource === "custom"
+                  ? node.config.appIcon || node.config.src
+                  : "")
               : activeLive.largeImage || node.config.largeImage || node.config.src
             : isOfflineLive && !isInteractive
               ? ""
@@ -1537,7 +1539,9 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             isSmallBinding || hasExplicitSmallSibling
               ? ""
               : activeLive
-                ? activeLive.smallImage || node.config.appIcon
+                ? activeLive.activitySource === "custom"
+                  ? activeLive.smallImage || ""
+                  : activeLive.smallImage || node.config.appIcon || ""
                 : isOfflineLive && !isInteractive
                   ? ""
                   : node.config.appIcon;
@@ -1954,7 +1958,8 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           );
         }
 
-        // rpc-buttons (website-only action buttons; never mutates actual Discord RPC)
+        // rpc-buttons: when a live activity is active, use ONLY that activity's synchronized buttons
+        // (never fall back to unrelated template/configured buttons when Spotify/game has 0 buttons)
         const configuredBtns = Array.isArray(node.config.rpcButtons)
           ? node.config.rpcButtons.filter((b) => b && typeof b.label === "string" && b.label.trim().length > 0)
           : [];
@@ -1968,7 +1973,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                   url: b.url || "",
                 }))
             : [];
-        const buttonsToRender = liveBtns.length > 0 ? liveBtns : configuredBtns;
+        const buttonsToRender = useLive && activeLive ? liveBtns : isOfflineLive && !isInteractive ? [] : configuredBtns;
 
         if (buttonsToRender.length === 0 && !isInteractive) {
           return null;

@@ -844,12 +844,8 @@ rpcRouter.patch('/me', requireAuth, async (req: any, res) => {
       fullPayload.outgoingLargeImage = fullPayload.largeImage;
     }
 
-    // If smallImageEnabled is explicitly false, suppress small image from outgoing presence payload
-    if (fullPayload.smallImageEnabled === false) {
-      fullPayload.outgoingSmallImage = null;
-    } else {
-      fullPayload.outgoingSmallImage = fullPayload.smallImage;
-    }
+    // Website-only small icon visibility must NEVER suppress the small icon transmitted to Discord
+    fullPayload.outgoingSmallImage = fullPayload.smallImage;
 
     fullPayload.username = currentUser.username;
     const revision = Date.now();

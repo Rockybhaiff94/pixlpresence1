@@ -258,16 +258,27 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
       }
 
       if (data.hasActivity && data.activity && (data.status !== "offline" || data.activitySource === "custom")) {
-        setLivePresence((prev: any) => ({
+        setLivePresence({
           ...data.activity,
-          streaks: data.activity.streaks ?? prev?.streaks ?? discordPresence?.streaks,
-          statistics: data.activity.statistics ?? prev?.statistics ?? discordPresence?.statistics,
-          statusLabels: data.activity.statusLabels ?? prev?.statusLabels ?? discordPresence?.statusLabels,
+          details: data.activity.details ?? null,
+          state: data.activity.state ?? null,
+          largeImage: data.activity.largeImage ?? null,
+          largeImageText: data.activity.largeImageText ?? null,
+          smallImage: data.activity.smallImage ?? null,
+          smallImageText: data.activity.smallImageText ?? null,
+          timestamps: data.activity.timestamps ?? null,
+          startTimestamp: data.activity.startTimestamp ?? null,
+          endTimestamp: data.activity.endTimestamp ?? null,
+          party: data.activity.party ?? null,
+          buttons: Array.isArray(data.activity.buttons) ? data.activity.buttons : null,
+          streaks: data.activity.streaks ?? null,
+          statistics: data.activity.statistics ?? null,
+          statusLabels: data.activity.statusLabels ?? null,
           status: data.status,
           activitySource: data.activitySource,
           rpcPriority: data.rpcPriority,
           hasActivity: true,
-        }));
+        });
       } else {
         // User closed game, went offline, or is idle without activity
         setLivePresence({

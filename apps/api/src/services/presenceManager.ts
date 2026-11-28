@@ -95,25 +95,22 @@ export function resolveActivityByPriority(params: {
   discordActivity: LiveActivity | null;
   customActivity: LiveActivity | null;
   customRpcEnabled: boolean;
-  rpcPriority: RpcPriorityMode;
+  rpcPriority?: RpcPriorityMode;
 }): { activity: LiveActivity | null; activitySource: 'discord' | 'custom' | 'none' } {
-  const { discordActivity, customActivity, customRpcEnabled, rpcPriority } = params;
+  const { discordActivity, customActivity, customRpcEnabled } = params;
   const validCustom = customRpcEnabled && customActivity ? customActivity : null;
 
-  if (!customRpcEnabled) {
-    return discordActivity
-      ? { activity: discordActivity, activitySource: 'discord' }
-      : { activity: null, activitySource: 'none' };
+  // Priority 1: Official external Discord Activity always takes precedence when active
+  if (discordActivity) {
+    return { activity: discordActivity, activitySource: 'discord' };
   }
 
-  if (rpcPriority === 'custom') {
-    if (validCustom) return { activity: validCustom, activitySource: 'custom' };
-    if (discordActivity) return { activity: discordActivity, activitySource: 'discord' };
-    return { activity: null, activitySource: 'none' };
+  // Priority 2: Confirmed Custom RPC when enabled and no official Discord activity is active
+  if (validCustom) {
+    return { activity: validCustom, activitySource: 'custom' };
   }
 
-  if (discordActivity) return { activity: discordActivity, activitySource: 'discord' };
-  if (validCustom) return { activity: validCustom, activitySource: 'custom' };
+  // Priority 3: No Activity
   return { activity: null, activitySource: 'none' };
 }
 
@@ -201,6 +198,7 @@ class PresenceManager {
       activity: LiveActivity | null;
       activities: LiveActivity[];
       updatedAt: number;
+      clientTimestamp?: number;
       clientSequence?: number;
       source: 'discord_bot' | 'lanyard' | 'client';
     }
@@ -613,16 +611,21 @@ class PresenceManager {
     const key = update.username.trim().toLowerCase();
     const existing = this.presenceByUsername.get(key);
     const existingDiscord = this.discordPresenceByUsername.get(key);
-    const now = update.timestamp || Date.now();
+    const serverNow = Date.now();
+    const packetTimestamp = typeof update.timestamp === 'number' && Number.isFinite(update.timestamp) ? update.timestamp : undefined;
 
-    // Prevent race conditions: Ignore demonstrably older packets using timestamps or per-user client sequence.
-    // If timestamp advances >= 5s (e.g., plugin/Discord restart resetting local sequence), allow sequence reset.
+    // Prevent race conditions: Compare client-vs-client timestamps and sequences (never mix server clock with client clock).
+    // If client timestamp advances >= 5s (e.g., plugin/Discord restart resetting local sequence), allow sequence reset.
     if (update.source === 'discord_bot' || update.source === 'lanyard' || update.source === 'client') {
-      if (existingDiscord) {
-        if (update.timestamp && existingDiscord.updatedAt > update.timestamp) {
+      if (existingDiscord && existingDiscord.source === update.source) {
+        if (packetTimestamp !== undefined && existingDiscord.clientTimestamp !== undefined && existingDiscord.clientTimestamp > packetTimestamp) {
           return existing || this.composeResolvedPresence(update.username, update.userId, update.discordId, update.source);
         }
-        const isSessionReset = Boolean(update.timestamp && update.timestamp - existingDiscord.updatedAt >= 5000);
+        const isSessionReset = Boolean(
+          packetTimestamp !== undefined &&
+          existingDiscord.clientTimestamp !== undefined &&
+          packetTimestamp - existingDiscord.clientTimestamp >= 5000
+        );
         if (
           !isSessionReset &&
           update.sequence !== undefined &&
@@ -633,7 +636,7 @@ class PresenceManager {
         }
       }
     } else if (existing) {
-      if (update.timestamp && existing.updatedAt > update.timestamp) {
+      if (packetTimestamp !== undefined && existing.updatedAt > packetTimestamp) {
         return existing;
       }
       if (
@@ -669,7 +672,8 @@ class PresenceManager {
         status: update.status,
         activity: cleanActivity,
         activities: finalActivities,
-        updatedAt: now,
+        updatedAt: serverNow,
+        clientTimestamp: packetTimestamp ?? existingDiscord?.clientTimestamp,
         clientSequence: update.sequence !== undefined ? update.sequence : existingDiscord?.clientSequence,
         source: update.source,
       });
@@ -679,7 +683,7 @@ class PresenceManager {
         enabled: true,
         priority: prevCustom?.priority || 'discord',
         activity: cleanActivity,
-        updatedAt: now,
+        updatedAt: serverNow,
       });
     }
 
@@ -688,7 +692,7 @@ class PresenceManager {
       update.userId || existing?.userId || null,
       update.discordId || existing?.discordId || null,
       update.source,
-      now,
+      serverNow,
       update.sequence
     );
     this.emitPresenceBroadcast(resolved);
@@ -713,10 +717,17 @@ class PresenceManager {
     const discordStatus: AccountStatus = hasFreshDeviceStatus && accountEntry
       ? accountEntry.accountStatus
       : discordState?.status || accountEntry?.accountStatus || 'offline';
+    const isDiscordActivityStale = Boolean(
+      discordState &&
+      !hasFreshDeviceStatus &&
+      now - discordState.updatedAt > 5 * 60 * 1000
+    );
     const discordActivity: LiveActivity | null =
-      discordStatus !== 'offline' ? discordState?.activity || null : null;
+      discordStatus !== 'offline' && !isDiscordActivityStale ? discordState?.activity || null : null;
     const discordActivities: LiveActivity[] =
-      discordStatus !== 'offline' ? discordState?.activities || (discordActivity ? [discordActivity] : []) : [];
+      discordStatus !== 'offline' && !isDiscordActivityStale
+        ? discordState?.activities || (discordActivity ? [discordActivity] : [])
+        : [];
 
     const customRpcEnabled = customState ? customState.enabled : false;
     const rpcPriority: RpcPriorityMode = customState?.priority || 'discord';

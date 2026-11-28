@@ -182,10 +182,11 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   const [rpcSyncPrefs, setRpcSyncPrefs] = useState<{
     loaded: boolean;
     showProfileRpc: boolean;
+    smallImageEnabled: boolean;
     rpcPriority: "discord" | "custom";
     pluginOnline: boolean | null;
     saving: boolean;
-  }>({ loaded: false, showProfileRpc: true, rpcPriority: "discord", pluginOnline: null, saving: false });
+  }>({ loaded: false, showProfileRpc: true, smallImageEnabled: true, rpcPriority: "discord", pluginOnline: null, saving: false });
 
   React.useEffect(() => {
     if (!selectedNode || (selectedNode.type !== "custom-rpc" && selectedNode.type !== "custom-rpc-embed")) {
@@ -203,7 +204,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
         ...prev,
         loaded: true,
         showProfileRpc: rpcData.showProfileRpc !== false,
-        rpcPriority: rpcData.rpcPriority === "custom" ? "custom" : "discord",
+        smallImageEnabled: rpcData.smallImageEnabled !== false,
+        rpcPriority: "discord",
         pluginOnline: devs.length > 0 ? anyOnline : null,
         saving: false,
       }));
@@ -213,7 +215,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
     };
   }, [selectedNode?.id, selectedNode?.type]);
 
-  const updateSharedRpcSyncPrefs = async (patch: { showProfileRpc?: boolean; rpcPriority?: "discord" | "custom" }) => {
+  const updateSharedRpcSyncPrefs = async (patch: { showProfileRpc?: boolean; smallImageEnabled?: boolean; rpcPriority?: "discord" | "custom" }) => {
     setRpcSyncPrefs((prev) => ({ ...prev, ...patch, saving: true }));
     try {
       const res = await apiFetch("/api/rpc/me", {
@@ -228,7 +230,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
             ...prev,
             loaded: true,
             showProfileRpc: data.showProfileRpc !== false,
-            rpcPriority: data.rpcPriority === "custom" ? "custom" : "discord",
+            smallImageEnabled: data.smallImageEnabled !== false,
+            rpcPriority: "discord",
             saving: false,
           }));
           return;
@@ -1906,42 +1909,24 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                   data-testid="customizer-rpc-enabled-toggle"
                 />
               </label>
-              <div className="space-y-1">
-                <span className="text-[9px] text-neutral-500 uppercase block">
-                  Activity Priority {rpcSyncPrefs.showProfileRpc ? "" : "(Custom RPC Disabled)"}
-                </span>
-                <div className="grid grid-cols-2 gap-1">
-                  <button
-                    type="button"
-                    disabled={!rpcSyncPrefs.showProfileRpc || rpcSyncPrefs.saving}
-                    onClick={() => updateSharedRpcSyncPrefs({ rpcPriority: "discord" })}
-                    data-testid="customizer-rpc-priority-discord"
-                    className={`py-1 px-1.5 rounded border text-[9px] font-semibold transition-colors ${
-                      !rpcSyncPrefs.showProfileRpc
-                        ? "bg-[#0d0d12] border-[#1c1c24] text-neutral-600 cursor-not-allowed"
-                        : rpcSyncPrefs.rpcPriority === "discord"
-                        ? "bg-white text-black border-white cursor-pointer"
-                        : "bg-[#171720] border-[#282834] text-neutral-300 hover:text-white cursor-pointer"
-                    }`}
-                  >
-                    Discord First
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!rpcSyncPrefs.showProfileRpc || rpcSyncPrefs.saving}
-                    onClick={() => updateSharedRpcSyncPrefs({ rpcPriority: "custom" })}
-                    data-testid="customizer-rpc-priority-custom"
-                    className={`py-1 px-1.5 rounded border text-[9px] font-semibold transition-colors ${
-                      !rpcSyncPrefs.showProfileRpc
-                        ? "bg-[#0d0d12] border-[#1c1c24] text-neutral-600 cursor-not-allowed"
-                        : rpcSyncPrefs.rpcPriority === "custom"
-                        ? "bg-white text-black border-white cursor-pointer"
-                        : "bg-[#171720] border-[#282834] text-neutral-300 hover:text-white cursor-pointer"
-                    }`}
-                  >
-                    Custom First
-                  </button>
-                </div>
+              <div className="space-y-1 pt-1 border-t border-[#1e1e28]">
+                <label className="flex items-center justify-between text-[10px] text-neutral-300 cursor-pointer">
+                  <span>Show Small Icon</span>
+                  <input
+                    type="checkbox"
+                    checked={rpcSyncPrefs.smallImageEnabled}
+                    disabled={rpcSyncPrefs.saving}
+                    onChange={(e) => updateSharedRpcSyncPrefs({ smallImageEnabled: e.target.checked })}
+                    className="accent-white cursor-pointer disabled:opacity-40"
+                    data-testid="customizer-show-small-icon-toggle"
+                  />
+                </label>
+                <p className="text-[9px] text-neutral-500 leading-relaxed">
+                  Control whether the small RPC icon is displayed on your public Pixel.gg profile.
+                </p>
+              </div>
+              <div className="pt-1 border-t border-[#1e1e28] text-[9px] text-neutral-500 leading-relaxed">
+                Priority: Official Discord Activity → Confirmed Custom RPC → No Activity
               </div>
             </div>
 
