@@ -31,6 +31,7 @@ export interface UnifiedBadgeProps {
   dataTestId?: string;
   title?: string;
   onClick?: (e: React.MouseEvent) => void;
+  renderCustomIcon?: (size: number, color: string) => React.ReactNode;
 }
 
 const ALIGN_MAP = {
@@ -46,6 +47,7 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
   dataTestId,
   title,
   onClick,
+  renderCustomIcon,
 }) => {
   const meta = findBadgeMeta(config.id);
   const displayName = config.name || meta?.name || "Badge";
@@ -112,7 +114,9 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
         alignSelf: ALIGN_MAP[config.icon.alignment || "center"],
       }}
     >
-      {config.iconUrl ? (
+      {renderCustomIcon ? (
+        renderCustomIcon(Math.max(iconWidth, iconHeight), effectiveIconColor)
+      ) : config.iconUrl ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
           src={config.iconUrl}

@@ -185,22 +185,41 @@ export default function LinksPage() {
           </p>
         </div>
 
-        {/* 45-Platform Icon Grid */}
-        <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-12 gap-2 sm:gap-2.5 pt-1">
-          {PLATFORMS.filter((p) => p.id !== "globe").map((platform) => (
-            <button
-              key={platform.id}
-              onClick={() => openPlatformModal(platform)}
-              title={platform.name}
-              className="w-full aspect-square rounded-2xl bg-[#141416] border border-[#202025] hover:border-neutral-400 hover:bg-[#1c1c22] transition-all duration-150 flex items-center justify-center p-2.5 sm:p-3 cursor-pointer group shadow-sm hover:scale-105 active:scale-95 focus:outline-none focus:ring-1 focus:ring-white"
-            >
-              <PlatformIcon
-                id={platform.id}
-                className="w-6 h-6 sm:w-7 sm:h-7 group-hover:scale-110 transition-transform duration-150"
-                color={platform.brandColor}
-              />
-            </button>
-          ))}
+        {/* Official Simple Icons Platform Grid */}
+        <div className="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-12 gap-2 sm:gap-2.5 pt-1">
+          {PLATFORMS.filter((p) => p.id !== "globe").map((platform) => {
+            const isLinked = links.some(
+              (l) => l.icon?.toLowerCase() === platform.id
+            );
+            return (
+              <button
+                key={platform.id}
+                type="button"
+                onClick={() => openPlatformModal(platform)}
+                title={platform.name}
+                aria-label={`Link ${platform.name}`}
+                aria-pressed={isLinked}
+                data-testid={`social-platform-tile-${platform.id}`}
+                className={`relative w-full h-11 sm:h-11 rounded-xl border transition-all duration-150 flex items-center justify-center p-1.5 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:border-white ${
+                  isLinked
+                    ? "bg-[#1a1a22] border-white/40 hover:border-white/70"
+                    : "bg-[#141416] border-[#26262e] hover:border-neutral-400 hover:bg-[#1c1c22]"
+                }`}
+              >
+                <PlatformIcon
+                  id={platform.id}
+                  className="w-6 h-6 sm:w-[26px] sm:h-[26px] group-hover:scale-110 transition-transform duration-150"
+                  color={platform.brandColor}
+                />
+                {isLinked && (
+                  <span
+                    className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-400"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Prominent Horizontal "Add Custom URL" Button */}

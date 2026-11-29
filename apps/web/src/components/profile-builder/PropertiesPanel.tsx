@@ -22,6 +22,7 @@ import { apiFetch } from "@/lib/api";
 import { uploadMediaAsset, validateUploadFile } from "@/lib/uploadAsset";
 import { UnifiedBadgeEditor } from "./UnifiedBadgeEditor";
 import {
+  createDefaultSocialBadgeConfig,
   createDefaultUnifiedBadgeConfig,
   normalizeLegacyBadgeItemConfig,
   normalizeNameBadgeConfig,
@@ -2846,6 +2847,20 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               <Plus size={11} />
               <span>Add Social Link</span>
             </button>
+
+            <div className="pt-2 border-t border-[#1e1e26]">
+              <div className="text-[9px] text-neutral-500 uppercase tracking-wider mb-1.5">
+                Social Badge Appearance (Shared)
+              </div>
+              <UnifiedBadgeEditor
+                config={selectedNode.config.socialBadgeConfig || createDefaultSocialBadgeConfig()}
+                badgeInventory={badgeInventory}
+                isPremiumOrAdmin={isPremiumOrAdmin}
+                onRestrictedFeature={onRestrictedFeature}
+                testIdPrefix="social-badge"
+                onChange={(next) => patchConfig({ socialBadgeConfig: next })}
+              />
+            </div>
           </div>
         </SectionGroup>
       )}

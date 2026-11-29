@@ -1,5 +1,5 @@
 import { findBadgeMeta } from "./badgeCatalog";
-import type { BuilderNode, BuilderStyle, ProfileBadgeItem } from "./profileBuilderTypes";
+import type { BuilderNode, BuilderStyle, ProfileBadgeItem, SocialLinkItem } from "./profileBuilderTypes";
 
 export type BadgeDisplayStyle = "icon-only" | "icon-square" | "icon-name";
 
@@ -484,6 +484,102 @@ export function unifiedConfigToProfileBadgeNodePatch(
       fontWeight: unified.text.fontWeight,
       fontFamily: unified.text.fontFamily,
       unifiedBadge: unified,
+    },
+  };
+}
+
+export function createDefaultSocialBadgeConfig(): UnifiedBadgeConfig {
+  return createDefaultUnifiedBadgeConfig({
+    id: "social-badge",
+    name: "Social Link",
+    source: "official",
+    displayStyle: "icon-name",
+    icon: {
+      enabled: true,
+      size: 16,
+      opacity: 1,
+      horizontalPosition: 0,
+      verticalPosition: 0,
+      alignment: "center",
+      spacing: 0,
+      colorMode: "original",
+      color: "#ffffff",
+    },
+    background: {
+      enabled: true,
+      type: "solid",
+      color: "#141419",
+      gradientTo: "#242430",
+      gradientAngle: 135,
+      opacity: 1,
+      horizontalPosition: 0,
+      verticalPosition: 0,
+    },
+    border: {
+      enabled: true,
+      color: "#272732",
+      width: 1,
+      radius: 8,
+      opacity: 1,
+    },
+    text: {
+      enabled: true,
+      color: "#e5e5e5",
+      fontSize: 11,
+      fontWeight: 500,
+      fontFamily: "JetBrains Mono, monospace",
+      align: "left",
+      letterSpacing: 0,
+      horizontalPosition: 0,
+      verticalPosition: 0,
+    },
+    layout: {
+      padding: 8,
+      margin: 0,
+      gap: 6,
+      horizontalAlign: "center",
+      verticalAlign: "center",
+    },
+  });
+}
+
+export function normalizeSocialBadgeConfig(
+  item: SocialLinkItem,
+  groupConfig?: UnifiedBadgeConfig,
+  defaultBrandColor?: string,
+  defaultLabel?: string
+): UnifiedBadgeConfig {
+  const base = groupConfig || item.unifiedConfig;
+  const brandColor = item.iconColor || defaultBrandColor || "#ffffff";
+  const label = item.label || defaultLabel || item.platform;
+
+  if (base) {
+    return {
+      ...base,
+      id: item.platform,
+      name: label,
+      defaultColor: brandColor,
+      icon: {
+        ...base.icon,
+        color: base.icon.colorMode === "original" ? brandColor : base.icon.color || brandColor,
+      },
+    };
+  }
+
+  // Backward-compatible defaults for legacy SocialLinkItem records
+  const legacyDisplayStyle: BadgeDisplayStyle =
+    item.style === "circle" || item.style === "minimal" ? "icon-only" : "icon-name";
+  const defaults = createDefaultSocialBadgeConfig();
+  return {
+    ...defaults,
+    id: item.platform,
+    name: label,
+    defaultColor: brandColor,
+    displayStyle: legacyDisplayStyle,
+    icon: {
+      ...defaults.icon,
+      size: item.style === "circle" ? 16 : 14,
+      color: brandColor,
     },
   };
 }

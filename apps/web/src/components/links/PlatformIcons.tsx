@@ -1,4 +1,48 @@
 import React from "react";
+import type { SimpleIcon } from "simple-icons";
+import {
+  siApplemusic,
+  siBitcoin,
+  siBluesky,
+  siBuymeacoffee,
+  siCashapp,
+  siDiscord,
+  siEthereum,
+  siFacebook,
+  siGithub,
+  siGitlab,
+  siGmail,
+  siInstagram,
+  siKeybase,
+  siKick,
+  siKofi,
+  siLastdotfm,
+  siLitecoin,
+  siMonero,
+  siNamemc,
+  siPatreon,
+  siPayhip,
+  siPaypal,
+  siPinterest,
+  siPlaystation,
+  siReddit,
+  siRoblox,
+  siSignal,
+  siSnapchat,
+  siSolana,
+  siSoundcloud,
+  siSpotify,
+  siSteam,
+  siTelegram,
+  siThreads,
+  siTiktok,
+  siTwitch,
+  siVenmo,
+  siVk,
+  siX,
+  siXrp,
+  siYoutube,
+} from "simple-icons";
 
 export interface PlatformDef {
   id: string;
@@ -24,7 +68,7 @@ export const PLATFORMS: PlatformDef[] = [
   { id: "tiktok", name: "TikTok", brandColor: "#EE1D52", placeholder: "@username", prefix: "https://tiktok.com/@", category: "social" },
   { id: "telegram", name: "Telegram", brandColor: "#229ED9", placeholder: "username", prefix: "https://t.me/", category: "social" },
   { id: "soundcloud", name: "SoundCloud", brandColor: "#FF5500", placeholder: "artist_name", prefix: "https://soundcloud.com/", category: "music" },
-  { id: "paypal", name: "PayPal", brandColor: "#00457C", placeholder: "username", prefix: "https://paypal.me/", category: "payment" },
+  { id: "paypal", name: "PayPal", brandColor: "#0079C1", placeholder: "username", prefix: "https://paypal.me/", category: "payment" },
   { id: "github", name: "GitHub", brandColor: "#FFFFFF", placeholder: "username", prefix: "https://github.com/", category: "dev" },
   { id: "roblox", name: "Roblox", brandColor: "#E2231A", placeholder: "userId or username", prefix: "https://roblox.com/users/", category: "gaming" },
 
@@ -40,7 +84,7 @@ export const PLATFORMS: PlatformDef[] = [
   { id: "vk", name: "VK", brandColor: "#0077FF", placeholder: "id or username", prefix: "https://vk.com/", category: "social" },
   { id: "tellonym", name: "Tellonym", brandColor: "#FF4500", placeholder: "username", prefix: "https://tellonym.me/", category: "social" },
   { id: "bluesky", name: "Bluesky", brandColor: "#1185FE", placeholder: "handle.bsky.social", prefix: "https://bsky.app/profile/", category: "social" },
-  { id: "namemc", name: "NameMC", brandColor: "#1D1D1D", placeholder: "username", prefix: "https://namemc.com/profile/", category: "gaming" },
+  { id: "namemc", name: "NameMC", brandColor: "#FFFFFF", placeholder: "username", prefix: "https://namemc.com/profile/", category: "gaming" },
 
   // --- ROW 3 (12 Platforms) ---
   { id: "keybase", name: "Keybase", brandColor: "#33A0FF", placeholder: "username", prefix: "https://keybase.io/", category: "dev" },
@@ -63,8 +107,9 @@ export const PLATFORMS: PlatformDef[] = [
   { id: "ethereum", name: "Ethereum", brandColor: "#627EEA", placeholder: "0x_wallet_address", prefix: "ethereum:", category: "crypto" },
   { id: "litecoin", name: "Litecoin", brandColor: "#345D9D", placeholder: "L_wallet_address", prefix: "litecoin:", category: "crypto" },
   { id: "solana", name: "Solana", brandColor: "#14F195", placeholder: "sol_wallet_address", prefix: "solana:", category: "crypto" },
-  { id: "xrp", name: "XRP", brandColor: "#23292F", placeholder: "ripple_wallet_address", prefix: "ripple:", category: "crypto" },
+  { id: "xrp", name: "XRP", brandColor: "#25A768", placeholder: "ripple_wallet_address", prefix: "ripple:", category: "crypto" },
   { id: "monero", name: "Monero", brandColor: "#FF6600", placeholder: "monero_wallet_address", prefix: "monero:", category: "crypto" },
+  { id: "gmail", name: "Gmail", brandColor: "#EA4335", placeholder: "your@gmail.com", prefix: "mailto:", category: "other" },
   { id: "email", name: "Email", brandColor: "#E0E0E0", placeholder: "your@email.com", prefix: "mailto:", category: "other" },
 
   // --- Custom Universal Link ---
@@ -226,34 +271,162 @@ export function formatPlatformUrl(platform: PlatformDef, input: string): string 
   return `${platform.prefix}${cleanInput}`;
 }
 
+export const SIMPLE_ICON_MAP: Record<string, SimpleIcon> = {
+  snapchat: siSnapchat,
+  youtube: siYoutube,
+  discord: siDiscord,
+  spotify: siSpotify,
+  instagram: siInstagram,
+  x: siX,
+  twitter: siX,
+  tiktok: siTiktok,
+  telegram: siTelegram,
+  soundcloud: siSoundcloud,
+  paypal: siPaypal,
+  github: siGithub,
+  roblox: siRoblox,
+  cashapp: siCashapp,
+  "cash-app": siCashapp,
+  venmo: siVenmo,
+  playstation: siPlaystation,
+  applemusic: siApplemusic,
+  "apple-music": siApplemusic,
+  gitlab: siGitlab,
+  twitch: siTwitch,
+  reddit: siReddit,
+  vk: siVk,
+  bluesky: siBluesky,
+  namemc: siNamemc,
+  "unknown-dark-n-mark": siNamemc,
+  keybase: siKeybase,
+  steam: siSteam,
+  kick: siKick,
+  pinterest: siPinterest,
+  lastfm: siLastdotfm,
+  payhip: siPayhip,
+  buymeacoffee: siBuymeacoffee,
+  "buy-me-a-coffee": siBuymeacoffee,
+  kofi: siKofi,
+  "ko-fi": siKofi,
+  facebook: siFacebook,
+  threads: siThreads,
+  patreon: siPatreon,
+  signal: siSignal,
+  bitcoin: siBitcoin,
+  btc: siBitcoin,
+  ethereum: siEthereum,
+  eth: siEthereum,
+  litecoin: siLitecoin,
+  ltc: siLitecoin,
+  solana: siSolana,
+  sol: siSolana,
+  xrp: siXrp,
+  monero: siMonero,
+  xmr: siMonero,
+  gmail: siGmail,
+};
+
+/**
+ * Ensures dark Simple Icons brand hexes (e.g. X, GitHub, Roblox, Steam, Threads, Patreon, NameMC)
+ * remain clearly visible against Pixel.gg's dark UI surfaces.
+ */
+export function resolvePlatformBrandColor(id: string, explicitColor?: string): string {
+  if (explicitColor) return explicitColor;
+  const normId = (id || "globe").toLowerCase().trim();
+  const def = PLATFORMS.find((p) => p.id === normId);
+  if (def?.brandColor) return def.brandColor;
+  const si = SIMPLE_ICON_MAP[normId];
+  if (si) {
+    const hex = `#${si.hex}`.toUpperCase();
+    if (hex === "#000000" || hex === "#181717" || hex === "#12161A" || hex === "#3C3C3D") {
+      return "#FFFFFF";
+    }
+    return hex;
+  }
+  return "#FFFFFF";
+}
+
 export function PlatformIcon({
   id,
   className = "w-6 h-6",
+  size,
   color,
   variant = "transparent",
   alt,
 }: {
   id: string;
   className?: string;
+  size?: number;
   color?: string;
   variant?: "transparent" | "tile";
   alt?: string;
 }) {
   const normId = (id || "globe").toLowerCase().trim();
+  const sizeStyle = size ? { width: `${size}px`, height: `${size}px` } : undefined;
 
   // If passed a direct image URL or path
   if (normId.startsWith("http://") || normId.startsWith("https://") || normId.startsWith("/")) {
     return (
+      /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={normId}
         alt={alt || "icon"}
+        style={sizeStyle}
         className={`${className} object-contain inline-block shrink-0 select-none pointer-events-none`}
         loading="eager"
       />
     );
   }
 
-  // Check tile or transparent image map
+  // Official Simple Icons SVG vector rendering (primary source)
+  const simpleIcon = variant === "transparent" ? SIMPLE_ICON_MAP[normId] : undefined;
+  if (simpleIcon) {
+    const resolvedFill = resolvePlatformBrandColor(normId, color);
+    return (
+      <svg
+        role="img"
+        aria-label={alt || simpleIcon.title}
+        viewBox="0 0 24 24"
+        fill={resolvedFill}
+        style={sizeStyle}
+        className={`${className} inline-block shrink-0 select-none pointer-events-none transition-transform`}
+      >
+        <path d={simpleIcon.path} />
+      </svg>
+    );
+  }
+
+  // Crisp inline SVG vectors for Xbox & LinkedIn (removed from simple-icons v16 due to Microsoft takedown)
+  if (variant === "transparent" && normId === "xbox") {
+    return (
+      <svg
+        role="img"
+        aria-label={alt || "Xbox"}
+        viewBox="0 0 24 24"
+        fill={color || "#107C10"}
+        style={sizeStyle}
+        className={`${className} inline-block shrink-0 select-none pointer-events-none transition-transform`}
+      >
+        <path d="M4.102 21.033A11.947 11.947 0 0 0 12 24a11.96 11.96 0 0 0 7.902-2.967c1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912A11.942 11.942 0 0 0 24 12.004a11.95 11.95 0 0 0-3.57-8.536s-.027-.022-.082-.042a.114.114 0 0 0-.072-.018c-.75.024-2.806.742-5.014 3.219zm-6.524 0C6.53 4.15 4.474 3.432 3.724 3.408a.114.114 0 0 0-.072.018c-.055.02-.082.042-.082.042A11.95 11.95 0 0 0 0 12.004a11.942 11.942 0 0 0 2.662 7.535c-1.408-2.599 3.576-9.951 6.076-12.912zM12 3.735S9.751 1.995 7.828 1.5c-.205-.053-.444-.08-.652-.014-.094.03-.182.084-.275.14A11.957 11.957 0 0 1 12 0c1.89 0 3.675.437 5.264 1.215-.093-.056-.18-.11-.275-.14-.208-.066-.447-.039-.652.014C14.414 1.995 12 3.735 12 3.735z" />
+      </svg>
+    );
+  }
+  if (variant === "transparent" && normId === "linkedin") {
+    return (
+      <svg
+        role="img"
+        aria-label={alt || "LinkedIn"}
+        viewBox="0 0 24 24"
+        fill={color || "#0A66C2"}
+        style={sizeStyle}
+        className={`${className} inline-block shrink-0 select-none pointer-events-none transition-transform`}
+      >
+        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+      </svg>
+    );
+  }
+
+  // Verified local project asset fallback for platforms absent from simple-icons (e.g. xbox, linkedin, lastfm, statsfm, tellonym) or tile variant
   const imageSrc =
     variant === "tile"
       ? PLATFORM_TILE_MAP[normId] || PLATFORM_IMAGE_MAP[normId]
@@ -261,46 +434,52 @@ export function PlatformIcon({
 
   if (imageSrc) {
     return (
+      /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={imageSrc}
         alt={alt || id}
+        style={sizeStyle}
         className={`${className} object-contain inline-block shrink-0 select-none pointer-events-none transition-transform`}
         loading="eager"
       />
     );
   }
 
-  // Fallback inline vector rendering
+  // Fallback inline vector rendering for Email and Custom URL (Globe)
   switch (normId) {
-    case "snapchat":
-      return (
-        <svg className={className} viewBox="0 0 24 24" fill={color || "#FFFC00"}>
-          <path d="M12.012 2c-3.77 0-6.072 2.766-6.072 5.568 0 1.25.44 2.455.97 3.398.118.21.05.474-.15.617-.464.332-1.397.662-2.128.847-.29.074-.46.368-.39.658.12.5.55 1.15 1.63 1.28.17.02.3.16.31.33.05.74.45 1.7 1.69 2.06.31.09.49.4.4.71-.24.81-1.09 2.54-3.3 2.87-.3.04-.51.31-.47.61.08.57.85.96 2.08.82.72-.08 1.48-.3 2.12-.5.33-.1.69.04.87.33.64 1.05 1.67 1.68 2.92 1.68 1.26 0 2.29-.63 2.93-1.68.18-.29.54-.43.87-.33.64.2 1.4.42 2.12.5 1.23.14 2-.25 2.08-.82.04-.3-.17-.57-.47-.61-2.21-.33-3.06-2.06-3.3-2.87-.09-.31.09-.62.4-.71 1.24-.36 1.64-1.32 1.69-2.06.01-.17.14-.31.31-.33 1.08-.13 1.51-.78 1.63-1.28.07-.29-.1-.584-.39-.658-.731-.185-1.664-.515-2.128-.847-.2-.143-.268-.407-.15-.617.53-.943.97-2.148.97-3.398C18.084 4.766 15.782 2 12.012 2z" />
-        </svg>
-      );
-    case "youtube":
-      return (
-        <svg className={className} viewBox="0 0 24 24" fill={color || "#FF0000"}>
-          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-        </svg>
-      );
-    case "discord":
-      return (
-        <svg className={className} viewBox="0 0 24 24" fill={color || "#5865F2"}>
-          <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.894.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
-        </svg>
-      );
     case "email":
     case "mail":
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" stroke={color || "#E0E0E0"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          role="img"
+          aria-label={alt || "Email"}
+          style={sizeStyle}
+          className={`${className} inline-block shrink-0 select-none pointer-events-none`}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={color || "#E0E0E0"}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <rect width="20" height="16" x="2" y="4" rx="2" />
           <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
         </svg>
       );
     default:
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" stroke={color || "#FFFFFF"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          role="img"
+          aria-label={alt || "Website"}
+          style={sizeStyle}
+          className={`${className} inline-block shrink-0 select-none pointer-events-none`}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={color || "#FFFFFF"}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <circle cx="12" cy="12" r="10" />
           <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
           <path d="M2 12h20" />

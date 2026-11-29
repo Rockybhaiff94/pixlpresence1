@@ -153,6 +153,7 @@ export interface SocialLinkItem {
   visible: boolean;
   style?: "pill" | "circle" | "minimal";
   iconColor?: string;
+  unifiedConfig?: import("./unifiedBadge").UnifiedBadgeConfig;
 }
 
 export interface BuilderComponentConfig {
@@ -274,6 +275,7 @@ export interface BuilderComponentConfig {
 
   // Social Media Group
   socialItems?: SocialLinkItem[];
+  socialBadgeConfig?: import("./unifiedBadge").UnifiedBadgeConfig;
 
   // Image Gallery
   galleryColumns?: number;

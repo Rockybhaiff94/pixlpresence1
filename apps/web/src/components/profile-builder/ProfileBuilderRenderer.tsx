@@ -32,6 +32,7 @@ import {
   normalizeLegacyBadgeItemConfig,
   normalizeNameBadgeConfig,
   normalizeProfileBadgeNodeConfig,
+  normalizeSocialBadgeConfig,
 } from "./unifiedBadge";
 import {
   BuilderCanvasSettings,
@@ -1217,22 +1218,31 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
       case "social-group": {
         const items = (node.config.socialItems || []).filter((i) => i.visible);
         return (
-          <div className="w-full h-full flex items-center flex-wrap gap-2 overflow-hidden select-none">
+          <div
+            className="w-full h-full flex items-center flex-wrap gap-2 overflow-hidden select-none"
+            data-testid={`social-group-${node.id}`}
+          >
             {items.length === 0 ? (
               <span className="text-[10px] font-mono text-neutral-500">No social links configured</span>
             ) : (
               items.map((item) => {
                 const def = resolvePlatformDef(item.platform, item.label);
                 const safeHref = sanitizeExternalUrl(item.url);
-                const pillClass =
-                  "h-8 px-2.5 rounded-lg bg-[#141419] border border-[#272732] hover:border-white/30 flex items-center gap-1.5 text-[11px] font-mono text-neutral-200 transition-colors";
-                const content = (
-                  <>
-                    <PlatformIcon id={item.platform} className="w-3.5 h-3.5 shrink-0" />
-                    {item.style !== "circle" && (
-                      <span className="truncate max-w-[90px]">{item.label || def.name}</span>
+                const badgeCfg = normalizeSocialBadgeConfig(
+                  item,
+                  node.config.socialBadgeConfig,
+                  def.brandColor,
+                  def.name
+                );
+                const badgeEl = (
+                  <UnifiedBadge
+                    config={badgeCfg}
+                    title={item.tooltip || item.label || def.name}
+                    dataTestId={`social-badge-${item.id}`}
+                    renderCustomIcon={(size, color) => (
+                      <PlatformIcon id={item.platform} size={size} color={color} />
                     )}
-                  </>
+                  />
                 );
                 if (!isInteractive && safeHref) {
                   return (
@@ -1242,9 +1252,9 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       title={item.tooltip || item.label || def.name}
-                      className={pillClass}
+                      className="inline-flex items-center hover:opacity-90 transition-opacity"
                     >
-                      {content}
+                      {badgeEl}
                     </a>
                   );
                 }
@@ -1252,9 +1262,9 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                   <div
                     key={item.id}
                     title={item.tooltip || item.label || def.name}
-                    className={pillClass}
+                    className="inline-flex items-center"
                   >
-                    {content}
+                    {badgeEl}
                   </div>
                 );
               })
