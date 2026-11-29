@@ -128,48 +128,28 @@ export const BUILTIN_RPC_TEMPLATES: RpcVisualTemplate[] = [
         name: "RPC Status",
         x: 16,
         y: 12,
-        width: 220,
-        height: 20,
+        width: 348,
+        height: 18,
         zIndex: 2,
         config: {
           rpcFieldBinding: "status",
           rpcDataSource: "live",
           useLiveRpc: true,
           statusIndicator: "online",
-          fontFamily: "JetBrains Mono, monospace",
-          fontSize: 10,
-          fontWeight: 700,
-          color: "#a1a1aa",
-          accentColor: "#22c55e",
-        },
-      },
-      {
-        type: "rpc-timestamp",
-        name: "RPC Timer",
-        x: 244,
-        y: 12,
-        width: 120,
-        height: 20,
-        zIndex: 2,
-        config: {
-          rpcFieldBinding: "timestamp",
-          rpcDataSource: "live",
-          useLiveRpc: true,
-          startTimestampText: "00:00 elapsed",
-          fontFamily: "JetBrains Mono, monospace",
-          fontSize: 10,
+          fontFamily: "Inter, sans-serif",
+          fontSize: 11,
           fontWeight: 600,
-          color: "#a1a1aa",
-          textAlign: "right",
+          color: "#e4e4e7",
+          accentColor: "#22c55e",
         },
       },
       {
         type: "rpc-icon",
         name: "RPC Game Icon",
         x: 16,
-        y: 40,
-        width: 72,
-        height: 72,
+        y: 38,
+        width: 92,
+        height: 92,
         zIndex: 3,
         style: {
           opacity: 1,
@@ -192,8 +172,8 @@ export const BUILTIN_RPC_TEMPLATES: RpcVisualTemplate[] = [
       {
         type: "rpc-icon",
         name: "RPC Small Image",
-        x: 68,
-        y: 92,
+        x: 88,
+        y: 110,
         width: 24,
         height: 24,
         zIndex: 4,
@@ -218,10 +198,10 @@ export const BUILTIN_RPC_TEMPLATES: RpcVisualTemplate[] = [
       {
         type: "rpc-title",
         name: "RPC Game Title",
-        x: 100,
-        y: 42,
-        width: 264,
-        height: 24,
+        x: 120,
+        y: 38,
+        width: 244,
+        height: 22,
         zIndex: 3,
         config: {
           rpcFieldBinding: "appName",
@@ -238,10 +218,10 @@ export const BUILTIN_RPC_TEMPLATES: RpcVisualTemplate[] = [
       {
         type: "rpc-details",
         name: "RPC Details",
-        x: 100,
-        y: 68,
-        width: 264,
-        height: 20,
+        x: 120,
+        y: 62,
+        width: 244,
+        height: 18,
         zIndex: 3,
         config: {
           rpcFieldBinding: "details",
@@ -258,57 +238,49 @@ export const BUILTIN_RPC_TEMPLATES: RpcVisualTemplate[] = [
       {
         type: "rpc-state",
         name: "RPC State & Party",
-        x: 100,
-        y: 90,
-        width: 264,
-        height: 20,
+        x: 120,
+        y: 82,
+        width: 244,
+        height: 18,
         zIndex: 3,
         config: {
           rpcFieldBinding: "state",
           rpcDataSource: "live",
           useLiveRpc: true,
           state: "Connected to Pixel.gg",
-          fontFamily: "JetBrains Mono, monospace",
+          fontFamily: "Inter, sans-serif",
           fontSize: 11,
-          fontWeight: 500,
+          fontWeight: 400,
           color: "#a1a1aa",
           textAlign: "left",
         },
       },
       {
-        type: "rpc-achievement",
-        name: "RPC Achievement / Streak",
-        x: 16,
-        y: 124,
-        width: 164,
-        height: 28,
+        type: "rpc-timestamp",
+        name: "RPC Timer",
+        x: 120,
+        y: 102,
+        width: 244,
+        height: 18,
         zIndex: 3,
-        style: {
-          opacity: 1,
-          backgroundType: "solid",
-          backgroundColor: "#17171f",
-          borderWidth: 1,
-          borderColor: "#292934",
-          borderRadius: 8,
-        },
         config: {
-          rpcFieldBinding: "streak",
+          rpcFieldBinding: "timestamp",
           rpcDataSource: "live",
           useLiveRpc: true,
-          rpcIsDecorative: false,
-          rpcAchievementLabel: "Synced Telemetry",
+          startTimestampText: "00:00",
           fontFamily: "JetBrains Mono, monospace",
           fontSize: 10,
           fontWeight: 600,
-          color: "#e4e4e7",
+          color: "#a1a1aa",
+          textAlign: "right",
         },
       },
       {
         type: "rpc-buttons",
         name: "RPC Action Buttons",
-        x: 188,
-        y: 124,
-        width: 176,
+        x: 120,
+        y: 126,
+        width: 244,
         height: 28,
         zIndex: 3,
         config: {
@@ -1302,6 +1274,33 @@ export function isNodeRestrictedRpcForFree(
     const parent = nodes.find((n) => n.id === cursor);
     if (!parent) break;
     if (parent.type === "custom-rpc" || parent.type === "custom-rpc-embed") return true;
+    cursor = parent.parentId;
+  }
+  return false;
+}
+
+/**
+ * Returns true ONLY for descendant elements inside a Custom RPC container
+ * whose owning Custom RPC parent has `config.rpcElementsLocked === true`.
+ * Never returns true for the Custom RPC parent container itself.
+ */
+export function isRpcChildLockedByParent(
+  node: BuilderNode,
+  nodes: BuilderNode[]
+): boolean {
+  if (node.type === "custom-rpc" || node.type === "custom-rpc-embed") {
+    return false;
+  }
+  let cursor = node.parentId;
+  const visited = new Set<string>([node.id]);
+  while (cursor) {
+    if (visited.has(cursor)) break;
+    visited.add(cursor);
+    const parent = nodes.find((n) => n.id === cursor);
+    if (!parent) break;
+    if (parent.type === "custom-rpc" || parent.type === "custom-rpc-embed") {
+      return Boolean(parent.config?.rpcElementsLocked);
+    }
     cursor = parent.parentId;
   }
   return false;

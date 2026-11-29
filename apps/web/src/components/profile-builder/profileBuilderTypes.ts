@@ -269,6 +269,7 @@ export interface BuilderComponentConfig {
   rpcShowSecondaryBadge?: boolean;
   rpcAllowEmpty?: boolean;
   rpcContainerResizeMode?: "responsive" | "proportional" | "fixed";
+  rpcElementsLocked?: boolean;
   rpcButtons?: Array<{ id: string; label: string; url: string; variant?: "primary" | "ghost" }>;
 
   // Social Media Group

@@ -51,6 +51,7 @@ import {
 import { compileGradientLayersCss, compileTextGradientStyle } from "./gradientUtils";
 import { findBadgeMeta, renderBadgeGlyph } from "./badgeCatalog";
 import { formatCompactViews } from "@/lib/numberFormat";
+import { resolveUniversalRpcViewModel } from "./rpcPresenceModel";
 
 export interface ProfileLiveActivityData {
   discordId?: string | null;
@@ -259,6 +260,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
 
   useEffect(() => {
     if (!rpcStartRaw && !rpcEndRaw) return;
+    setRpcNowMs(Date.now());
     const tick = setInterval(() => {
       setRpcNowMs(Date.now());
     }, 1000);
@@ -1081,70 +1083,130 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             (live.status !== "offline" || liveIsCustom)
         );
         const activeLive = node.config.useLiveRpc !== false && liveHasRenderable ? live : null;
-        const appName = activeLive ? activeLive.appName || activeLive.name : node.config.appName;
-        const details = activeLive ? activeLive.details : node.config.details;
-        const state = activeLive ? activeLive.state : node.config.state;
+        const vm = activeLive ? resolveUniversalRpcViewModel(activeLive, rpcNowMs) : null;
+        const appName = vm ? vm.title : node.config.appName;
+        const details = vm ? vm.details : node.config.details;
+        const state = vm ? vm.state : node.config.state;
         const image = activeLive
           ? activeLive.largeImage || node.config.largeImage
           : node.config.largeImage;
+        const smallImage =
+          node.config.rpcShowSecondaryBadge !== false
+            ? activeLive
+              ? activeLive.smallImage || ""
+              : node.config.appIcon || ""
+            : "";
         const liveStatusVal = live?.status || node.config.statusIndicator || (activeLive ? "online" : "offline");
         const statusDot =
-          liveStatusVal === "dnd"
-            ? "#ef4444"
-            : liveStatusVal === "idle"
-              ? "#f59e0b"
-              : liveStatusVal === "offline"
-                ? "#71717a"
-                : "#22c55e";
+          activeLive
+            ? "#22c55e"
+            : liveStatusVal === "dnd"
+              ? "#ef4444"
+              : liveStatusVal === "idle"
+                ? "#f59e0b"
+                : "#71717a";
+        const fallbackButtons = activeLive
+          ? (activeLive.buttons || [])
+              .map((b, i) => ({ id: `fb-btn-${i}`, label: b.label, href: sanitizeExternalUrl(b.url) }))
+              .filter((b): b is { id: string; label: string; href: string } => Boolean(b.label && b.href))
+          : [];
 
         return (
           <div
-            className="w-full h-full p-2.5 flex flex-col justify-between overflow-hidden select-none font-mono"
+            className="w-full h-full p-3.5 flex flex-col gap-2.5 overflow-hidden select-none"
             style={{
               backgroundColor: node.style.backgroundColor || "#111116",
               borderColor: node.style.borderColor || "#272730",
               borderWidth: `${node.style.borderWidth ?? 1}px`,
               borderStyle: "solid",
-              borderRadius: `${node.style.borderRadius ?? 12}px`,
+              borderRadius: `${node.style.borderRadius ?? 14}px`,
             }}
           >
-            <div className="flex items-center justify-between text-[9px] text-neutral-400">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-200">
-                <Gamepad2 size={11} className="text-neutral-300" />
-                Custom RPC
+            <div className="flex items-center justify-between text-[11px] text-neutral-300">
+              <span className="inline-flex items-center gap-1.5 font-semibold truncate">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: statusDot }} />
+                <span className="truncate">{vm ? vm.heading : "Custom RPC"}</span>
               </span>
-              <span className="inline-flex items-center gap-1 uppercase text-[8px] text-neutral-400">
-                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: statusDot }} />
-                {liveStatusVal}
-              </span>
+              {!vm && (
+                <span className="inline-flex items-center gap-1 uppercase text-[9px] text-neutral-400 font-mono">
+                  {liveStatusVal}
+                </span>
+              )}
             </div>
 
             {appName ? (
-              <div className="flex items-center gap-2.5 min-w-0 my-auto">
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#181820] border border-white/10 shrink-0 flex items-center justify-center">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <div className="relative w-20 h-20 rounded-xl overflow-visible bg-[#181820] border border-white/10 shrink-0 flex items-center justify-center">
                   {image ? (
                     <img
                       src={image}
                       alt={appName}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover rounded-xl"
                       draggable={false}
                     />
                   ) : (
-                    <Activity size={16} className="text-neutral-400" />
+                    <Activity size={24} className="text-neutral-400" />
+                  )}
+                  {smallImage && (
+                    <div className="absolute -right-1 -bottom-1 w-6 h-6 rounded-full border-2 border-[#111116] bg-[#18181f] overflow-hidden">
+                      <img src={smallImage} alt="" className="w-full h-full object-cover" draggable={false} />
+                    </div>
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-bold text-white truncate">{appName}</div>
+                <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
+                  <div className="text-[14px] font-bold text-white truncate leading-tight">{appName}</div>
                   {details && (
-                    <div className="text-[10px] text-neutral-300 truncate">{details}</div>
+                    <div className="text-[12px] text-neutral-300 truncate leading-snug">{details}</div>
                   )}
                   {state && (
-                    <div className="text-[9px] text-neutral-500 truncate">{state}</div>
+                    <div className="text-[11px] text-neutral-400 truncate leading-snug">{state}</div>
+                  )}
+                  {vm?.hasProgress ? (
+                    <div className="flex items-center gap-2 mt-1.5 text-[10px] font-mono text-neutral-400 tabular-nums">
+                      <span className="shrink-0">{vm.elapsedLabel}</span>
+                      <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-white transition-[width] duration-300"
+                          style={{ width: `${vm.progressPct}%` }}
+                        />
+                      </div>
+                      <span className="shrink-0">{vm.totalLabel}</span>
+                    </div>
+                  ) : vm?.timerSummaryLabel ? (
+                    <div className="mt-1 text-[10px] font-mono text-neutral-400 tabular-nums">
+                      {vm.timerSummaryLabel}
+                    </div>
+                  ) : null}
+                  {fallbackButtons.length > 0 && !(!isInteractive && isOwner) && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      {fallbackButtons.slice(0, 2).map((btn) =>
+                        !isInteractive ? (
+                          <a
+                            key={btn.id}
+                            href={btn.href}
+                            target={btn.href.startsWith("http") ? "_blank" : undefined}
+                            rel={btn.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                            className="flex-1 min-w-[84px] h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-white flex items-center justify-center gap-1 truncate transition-colors"
+                          >
+                            <span className="truncate">{btn.label}</span>
+                            <ExternalLink size={10} className="shrink-0 opacity-75" />
+                          </a>
+                        ) : (
+                          <div
+                            key={btn.id}
+                            className="flex-1 min-w-[84px] h-7 px-2.5 rounded-md bg-white/10 border border-white/15 text-[11px] font-semibold text-white flex items-center justify-center gap-1 truncate"
+                          >
+                            <span className="truncate">{btn.label}</span>
+                            <ExternalLink size={10} className="shrink-0 opacity-75" />
+                          </div>
+                        )
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex items-center text-[10px] text-neutral-500">
+              <div className="flex-1 flex items-center text-[10px] text-neutral-500 font-mono">
                 {node.config.rpcEmptyText || "No active Discord RPC session"}
               </div>
             )}
@@ -1537,10 +1599,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               : isSmallBinding
                 ? node.config.appIcon || node.config.src || ""
                 : node.config.largeImage || node.config.src || "";
-          if (!resolvedSrc && !isInteractive) {
+          if (!resolvedSrc && (!isInteractive || isSmallBinding)) {
             return null;
           }
-          if (isSmallBinding && !resolvedSrc && activeLive?.activitySource === "custom") {
+          if (isSmallBinding && parentEmbed?.config?.rpcShowSecondaryBadge === false) {
             return null;
           }
           const smallSrc =
@@ -1657,30 +1719,11 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             node.config.overflowBehavior !== "ellipsis" &&
             node.height >= Math.round(fs * 2.2));
 
+        const activeVm = activeLive ? resolveUniversalRpcViewModel(activeLive, rpcNowMs) : null;
+
         if (node.type === "rpc-status") {
-          const rawType = activeLive?.type ?? activeLive?.activityType ?? 0;
-          const numType =
-            typeof rawType === "number"
-              ? rawType
-              : rawType === "streaming"
-                ? 1
-                : rawType === "listening"
-                  ? 2
-                  : rawType === "watching"
-                    ? 3
-                    : rawType === "competing"
-                      ? 5
-                      : 0;
-          const statusLabel = activeLive
-            ? numType === 1
-              ? "STREAMING LIVE"
-              : numType === 2
-                ? "LISTENING"
-                : numType === 3
-                  ? "WATCHING"
-                  : numType === 5
-                    ? "COMPETING"
-                    : "PLAYING A GAME"
+          const statusLabel = activeVm
+            ? activeVm.heading
             : isOfflineLive
               ? live?.status === "online" || live?.status === "idle" || live?.status === "dnd"
                 ? `${live.status.toUpperCase()} · IDLE`
@@ -1695,23 +1738,23 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 : useLive
                   ? "#71717a"
                   : node.config.accentColor || "#22c55e";
-          const fs = node.config.fontSize ?? 10;
+          const fs = node.config.fontSize ?? (activeVm ? 11 : 10);
           const wrap = shouldWrapText(fs);
 
           const statusTextGrad =
             node.config.textFillType === "gradient"
-              ? compileTextGradientStyle(node.config.textGradients, node.config.color || "#a1a1aa")
+              ? compileTextGradientStyle(node.config.textGradients, node.config.color || "#d4d4d8")
               : null;
 
           return (
             <div
-              className="w-full h-full flex items-center gap-1.5 overflow-hidden select-none uppercase tracking-wider"
+              className={`w-full h-full flex items-center gap-1.5 overflow-hidden select-none ${activeVm ? "" : "uppercase tracking-wider"}`}
               data-testid={`rpc-child-${node.type}`}
               style={{
-                fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
+                fontFamily: node.config.fontFamily || (activeVm ? "Inter, sans-serif" : "JetBrains Mono, monospace"),
                 fontSize: `${fs}px`,
-                fontWeight: node.config.fontWeight ?? 700,
-                color: node.config.color || "#a1a1aa",
+                fontWeight: node.config.fontWeight ?? (activeVm ? 600 : 700),
+                color: activeVm ? node.config.color === "#a1a1aa" ? "#e4e4e7" : node.config.color || "#e4e4e7" : node.config.color || "#a1a1aa",
                 justifyContent:
                   node.config.textAlign === "center"
                     ? "center"
@@ -1721,7 +1764,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               }}
             >
               <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
+                className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: dotColor }}
               />
               <span
@@ -1735,8 +1778,8 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         }
 
         if (node.type === "rpc-title") {
-          const textVal = activeLive
-            ? activeLive.appName || activeLive.name || "Active Application"
+          const textVal = activeVm
+            ? activeVm.title
             : isOfflineLive
               ? parentEmbed?.config?.rpcOfflineText || (isInteractive ? "Offline · No Active Game" : "Offline")
               : node.config.text || node.config.appName || "Active Application";
@@ -1772,13 +1815,16 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         }
 
         if (node.type === "rpc-details") {
-          const textVal = activeLive
-            ? activeLive.details || ""
+          const textVal = activeVm
+            ? activeVm.details
             : isOfflineLive
               ? isInteractive
                 ? "Discord is disconnected or idle"
                 : ""
               : node.config.text || node.config.details || "";
+          if (activeVm && !textVal && !isInteractive) {
+            return null;
+          }
           const fs = node.config.fontSize ?? 12;
           const wrap = shouldWrapText(fs);
           const detailsTextGrad =
@@ -1822,7 +1868,14 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 ? "Launch any game or PixelRPC to sync"
                 : ""
               : node.config.text || node.config.state || "";
-          const textVal = baseState ? `${baseState}${partyText}` : partyText.trim();
+          const textVal = activeVm
+            ? activeVm.state
+            : baseState
+              ? `${baseState}${partyText}`
+              : partyText.trim();
+          if (activeVm && !textVal && !isInteractive) {
+            return null;
+          }
           const fs = node.config.fontSize ?? 11;
           const wrap = shouldWrapText(fs);
           const stateTextGrad =
@@ -1852,42 +1905,73 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         }
 
         if (node.type === "rpc-timestamp") {
-          let timerLabel = "";
-          if (activeLive) {
-            const rawStart = activeLive.timestamps?.start ?? activeLive.startTimestamp;
-            const rawEnd = activeLive.timestamps?.end ?? activeLive.endTimestamp;
-            const startMs =
-              typeof rawStart === "number"
-                ? rawStart
-                : typeof rawStart === "string" && rawStart
-                  ? Date.parse(rawStart)
-                  : NaN;
-            const endMs =
-              typeof rawEnd === "number"
-                ? rawEnd
-                : typeof rawEnd === "string" && rawEnd
-                  ? Date.parse(rawEnd)
-                  : NaN;
-
-            const fmtSec = (secTotal: number) => {
-              const s = Math.max(0, Math.floor(secTotal));
-              const h = Math.floor(s / 3600);
-              const m = Math.floor((s % 3600) / 60);
-              const rem = s % 60;
-              return h > 0
-                ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`
-                : `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-            };
-
-            if (Number.isFinite(endMs) && endMs > rpcNowMs) {
-              timerLabel = `${fmtSec((endMs - rpcNowMs) / 1000)} left`;
-            } else if (Number.isFinite(startMs) && startMs > 0) {
-              timerLabel = `${fmtSec((rpcNowMs - startMs) / 1000)} elapsed`;
+          if (activeVm) {
+            if (!activeVm.hasTimestamps || !activeVm.timerSummaryLabel) {
+              return null;
             }
-          } else if (!isOfflineLive && node.config.startTimestampText) {
+            if (activeVm.hasProgress && node.width >= 145) {
+              return (
+                <div
+                  className="w-full h-full flex items-center gap-2 overflow-hidden tabular-nums select-none"
+                  data-testid={`rpc-child-${node.type}`}
+                  style={{
+                    fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
+                    fontSize: `${node.config.fontSize ?? 10}px`,
+                    fontWeight: node.config.fontWeight ?? 600,
+                    color: node.config.color || "#a1a1aa",
+                  }}
+                >
+                  <span className="shrink-0" data-testid="rpc-progress-elapsed">
+                    {activeVm.elapsedLabel}
+                  </span>
+                  <div
+                    className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden"
+                    data-testid="rpc-progress-bar"
+                  >
+                    <div
+                      className="h-full rounded-full transition-[width] duration-300"
+                      style={{
+                        width: `${activeVm.progressPct}%`,
+                        backgroundColor: node.config.accentColor || "#e4e4e7",
+                      }}
+                    />
+                  </div>
+                  <span className="shrink-0" data-testid="rpc-progress-total">
+                    {activeVm.totalLabel}
+                  </span>
+                </div>
+              );
+            }
+            return (
+              <div
+                className="w-full h-full flex items-center gap-1 overflow-hidden tabular-nums truncate select-none"
+                data-testid={`rpc-child-${node.type}`}
+                style={{
+                  fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
+                  fontSize: `${node.config.fontSize ?? 10}px`,
+                  fontWeight: node.config.fontWeight ?? 600,
+                  color: node.config.color || "#a1a1aa",
+                  justifyContent:
+                    node.config.textAlign === "left"
+                      ? "flex-start"
+                      : node.config.textAlign === "center"
+                        ? "center"
+                        : "flex-end",
+                }}
+              >
+                <span className="truncate">{activeVm.timerSummaryLabel}</span>
+              </div>
+            );
+          }
+
+          let timerLabel = "";
+          if (!isOfflineLive && node.config.startTimestampText) {
             timerLabel = node.config.startTimestampText;
           } else if (isInteractive && !activeLive) {
             timerLabel = "--:--";
+          }
+          if (!timerLabel) {
+            return null;
           }
 
           return (
@@ -1942,13 +2026,14 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           .map((btn) => ({ ...btn, href: sanitizeExternalUrl(btn.url) }))
           .filter((btn): btn is typeof btn & { href: string } => Boolean(btn.href));
 
-        if (buttonsToRender.length === 0 && !isInteractive) {
+        if (buttonsToRender.length === 0 && (!isInteractive || Boolean(activeLive))) {
           return null;
         }
 
         return (
           <div
-            className="w-full h-full flex flex-wrap items-center gap-1.5 overflow-hidden select-none"
+            className="w-full h-full flex flex-wrap items-stretch content-stretch overflow-hidden select-none"
+            style={{ gap: `${node.style?.gap ?? 6}px` }}
             data-testid={`rpc-child-${node.type}`}
           >
             {buttonsToRender.length === 0 ? (
@@ -1958,6 +2043,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             ) : (
               buttonsToRender.slice(0, 2).map((btn) => {
                 const href = btn.href;
+                const btnStyle: React.CSSProperties = {
+                  fontSize: `${node.config.fontSize ?? 10}px`,
+                  borderRadius: node.style?.borderRadius !== undefined ? `${node.style.borderRadius}px` : undefined,
+                };
                 if (!isInteractive && href) {
                   return (
                     <a
@@ -1965,7 +2054,8 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                       href={href}
                       target={href.startsWith("http") ? "_blank" : undefined}
                       rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                      className="flex-1 min-w-[96px] h-full px-2 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate transition-colors"
+                      style={btnStyle}
+                      className="flex-1 min-w-[84px] min-h-[20px] px-2 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 font-semibold text-white flex items-center justify-center gap-1 truncate transition-colors"
                     >
                       <span className="truncate">{btn.label || "Link"}</span>
                       <ExternalLink size={9} className="shrink-0 opacity-75" />
@@ -1975,7 +2065,8 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 return (
                   <div
                     key={btn.id}
-                    className="flex-1 min-w-[96px] h-full px-2 rounded-md bg-white/10 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate"
+                    style={btnStyle}
+                    className="flex-1 min-w-[84px] min-h-[20px] px-2 rounded-md bg-white/10 border border-white/15 font-semibold text-white flex items-center justify-center gap-1 truncate"
                   >
                     <span className="truncate">{btn.label || "Link"}</span>
                     <ExternalLink size={9} className="shrink-0 opacity-75" />

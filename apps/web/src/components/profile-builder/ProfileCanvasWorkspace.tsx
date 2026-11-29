@@ -43,7 +43,7 @@ import {
 } from "./ProfileBuilderRenderer";
 import { applyContainerResize, clampNodeToParent } from "./boundaryConstraints";
 import { getBuilderComponentIcon } from "./AddElementPanel";
-import { RPC_CHILD_COMPONENT_TYPES, isNodeRestrictedRpcForFree } from "./rpcTemplates";
+import { RPC_CHILD_COMPONENT_TYPES, isNodeRestrictedRpcForFree, isRpcChildLockedByParent } from "./rpcTemplates";
 
 type HandleId = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -488,6 +488,9 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
 
         didMutateRef.current = true;
         if (isContainer && initialNodes && onReplaceNodes) {
+          const isRpcProportional =
+            (initialNode.type === "custom-rpc" || initialNode.type === "custom-rpc-embed") &&
+            Boolean(initialNode.config?.rpcElementsLocked);
           const resizedNodes = applyContainerResize(
             initialNodes,
             initialNode.id,
@@ -498,7 +501,7 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
               height: Math.round(nextH),
             },
             {
-              forceProportional: isCorner && e.shiftKey,
+              forceProportional: (isCorner && e.shiftKey) || isRpcProportional,
               lockCustomRpcChildren: !isPremiumOrAdmin,
             }
           );
@@ -845,9 +848,8 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
     const containerLocked = isAncestorLocked(node);
     const isRpcChildFreeLocked =
       !isPremiumOrAdmin && isNodeRestrictedRpcForFree(node, doc.nodes, isPremiumOrAdmin);
-    const isRpcParentResizeLocked =
-      !isPremiumOrAdmin && (node.type === "custom-rpc" || node.type === "custom-rpc-embed");
-    const locked = node.locked || containerLocked || isRpcChildFreeLocked;
+    const isRpcChildGloballyLocked = isRpcChildLockedByParent(node, doc.nodes);
+    const locked = node.locked || containerLocked || isRpcChildFreeLocked || isRpcChildGloballyLocked;
     const isContainer = isContainerType(node.type);
 
     return (
@@ -910,14 +912,14 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
       >
         {innerRendered}
 
-        {isSelected && (locked || isRpcParentResizeLocked) && (
+        {isSelected && locked && (
           <div
             className="absolute -inset-0.5 border border-dashed border-amber-400/80 pointer-events-none z-50 rounded-sm"
             data-testid="builder-locked-outline"
           />
         )}
 
-        {isSelected && !locked && !isRpcParentResizeLocked && (
+        {isSelected && !locked && (
           <div
             className={`absolute -inset-0.5 border pointer-events-none z-50 ${isContainer ? "border-[#d71920]" : "border-white"
               }`}
@@ -1292,8 +1294,9 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
                 e.preventDefault();
                 if (!selectedNode || selectedNode.locked || isAncestorLocked(selectedNode)) return;
                 if (
-                  !isPremiumOrAdmin &&
-                  isNodeRestrictedRpcForFree(selectedNode, doc.nodes, isPremiumOrAdmin)
+                  (!isPremiumOrAdmin &&
+                    isNodeRestrictedRpcForFree(selectedNode, doc.nodes, isPremiumOrAdmin)) ||
+                  isRpcChildLockedByParent(selectedNode, doc.nodes)
                 ) {
                   return;
                 }
@@ -1321,8 +1324,9 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
               {(() => {
                 const heartCount = doc.nodes.filter((n) => n.type === "heart-like").length;
                 const rpcChildLocked =
-                  !isPremiumOrAdmin &&
-                  isNodeRestrictedRpcForFree(selectedNode, doc.nodes, isPremiumOrAdmin);
+                  (!isPremiumOrAdmin &&
+                    isNodeRestrictedRpcForFree(selectedNode, doc.nodes, isPremiumOrAdmin)) ||
+                  isRpcChildLockedByParent(selectedNode, doc.nodes);
                 const rpcParentAddLocked =
                   !isPremiumOrAdmin &&
                   (selectedNode.type === "custom-rpc" || selectedNode.type === "custom-rpc-embed");

@@ -127,11 +127,13 @@ function scaleStyleProps(
 
 function scaleConfigProps(
   config: BuilderNode["config"],
-  factor: number
+  factor: number,
+  nodeType?: BuilderNode["type"]
 ): BuilderNode["config"] {
+  const baseFontSize = config.fontSize ?? (nodeType === "rpc-buttons" ? 10 : undefined);
   return {
     ...config,
-    ...(config.fontSize !== undefined ? { fontSize: scaleInt(config.fontSize, factor, 8) } : {}),
+    ...(baseFontSize !== undefined ? { fontSize: scaleInt(baseFontSize, factor, 8) } : {}),
     ...(config.letterSpacing !== undefined
       ? { letterSpacing: Math.round(config.letterSpacing * factor * 100) / 100 }
       : {}),
@@ -182,8 +184,12 @@ function resizeSingleChildFromSnapshot(
       nextH = Math.max(minH, Math.round(initChild.height * scaleY));
     }
     const fontScale = initChild.aspectRatioLocked ? uniformScale : Math.min(scaleX, scaleY);
-    nextStyle = scaleStyleProps(initChild.style, fontScale);
-    nextConfig = scaleConfigProps(initChild.config, fontScale);
+    const baseStyle =
+      initChild.type === "rpc-buttons" && initChild.style?.gap === undefined
+        ? { ...initChild.style, gap: 6 }
+        : initChild.style;
+    nextStyle = scaleStyleProps(baseStyle, fontScale);
+    nextConfig = scaleConfigProps(initChild.config, fontScale, initChild.type);
     if (initChild.responsive) {
       nextResp = {
         ...initChild.responsive,
@@ -266,7 +272,10 @@ export function applyContainerResize(
   }
 
   const forceProportional = Boolean(
-    options?.forceProportional || initParent.config?.rpcContainerResizeMode === "proportional"
+    options?.forceProportional ||
+      initParent.config?.rpcContainerResizeMode === "proportional" ||
+      ((initParent.type === "custom-rpc" || initParent.type === "custom-rpc-embed") &&
+        initParent.config?.rpcElementsLocked)
   );
 
   const initMap = new Map<string, BuilderNode>();

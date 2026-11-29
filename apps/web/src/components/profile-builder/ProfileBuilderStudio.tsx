@@ -39,6 +39,7 @@ import {
   RpcVisualTemplate,
   applyRpcTemplateToEmbedNodes,
   isNodeRestrictedRpcForFree,
+  isRpcChildLockedByParent,
   isRpcChildType,
   resetRpcEmbedToDefault,
   serializeRpcEmbedAsTemplate,
@@ -783,16 +784,17 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
         }
         if (
           (currentTarget.type === "custom-rpc" || currentTarget.type === "custom-rpc-embed") &&
-          (updates.width !== undefined ||
-            updates.height !== undefined ||
-            updates.rotation !== undefined ||
-            updates.style !== undefined)
+          (updates.rotation !== undefined || updates.style !== undefined)
         ) {
           reportRestrictedFeature(
-            "Resizing, stretching, or customizing the background/style of Custom RPC requires Premium."
+            "Customizing the background or rotation of Custom RPC requires Premium."
           );
           return;
         }
+      }
+      if (currentTarget && isRpcChildLockedByParent(currentTarget, doc.nodes)) {
+        showToast("All Custom RPC elements are locked. Disable Lock All Elements to edit individual elements.");
+        return;
       }
       setDoc((prev) => {
         const target = prev.nodes.find((n) => n.id === id);
@@ -844,19 +846,6 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
 
   const handleReplaceNodes = useCallback(
     (nextNodes: BuilderNode[], options?: { skipHistory?: boolean }) => {
-      if (!isPremium) {
-        const changedRpc = doc.nodes.some((prevRpc) => {
-          if (prevRpc.type !== "custom-rpc" && prevRpc.type !== "custom-rpc-embed") return false;
-          const nextRpc = nextNodes.find((n) => n.id === prevRpc.id);
-          return nextRpc && (prevRpc.width !== nextRpc.width || prevRpc.height !== nextRpc.height);
-        });
-        if (changedRpc) {
-          reportRestrictedFeature(
-            "Resizing or scaling Custom RPC requires Premium."
-          );
-          return;
-        }
-      }
       setDoc((prev) => {
         if (!options?.skipHistory) {
           commitSnapshot(prev.canvas, nextNodes, selectedId);
@@ -1040,6 +1029,10 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
         );
         return;
       }
+      if (source && isRpcChildLockedByParent(source, doc.nodes)) {
+        showToast("All Custom RPC elements are locked. Disable Lock All Elements to duplicate elements.");
+        return;
+      }
       if (!isAdmin && source?.type === "view-counter") {
         showToast("The Profile View Counter cannot be duplicated.");
         return;
@@ -1080,6 +1073,10 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
         reportRestrictedFeature(
           "Removing internal Rich Presence child elements requires Premium."
         );
+        return;
+      }
+      if (isRpcChildLockedByParent(target, doc.nodes)) {
+        showToast("All Custom RPC elements are locked. Disable Lock All Elements to delete elements.");
         return;
       }
       if (target.locked) {
@@ -1228,6 +1225,9 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
       }
       if (!isPremium && isNodeRestrictedRpcForFree(dragged, doc.nodes, isPremium)) {
         return { ok: false, error: "Reordering Rich Presence child elements requires Premium." };
+      }
+      if (isRpcChildLockedByParent(dragged, doc.nodes)) {
+        return { ok: false, error: "All Custom RPC elements are locked. Disable Lock All Elements first." };
       }
 
       const newParentId = position === "inside" ? target.id : target.parentId || null;
@@ -1452,6 +1452,9 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
       }
       if (!isPremium && isNodeRestrictedRpcForFree(node, doc.nodes, isPremium)) {
         return { ok: false, error: "Customizing Rich Presence children requires Premium." };
+      }
+      if (isRpcChildLockedByParent(node, doc.nodes)) {
+        return { ok: false, error: "All Custom RPC elements are locked. Disable Lock All Elements first." };
       }
       if (newParentId) {
         const targetParent = doc.nodes.find((n) => n.id === newParentId);

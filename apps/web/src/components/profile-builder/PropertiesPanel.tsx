@@ -61,6 +61,7 @@ import {
   RPC_CHILD_COMPONENT_TYPES,
   RpcVisualTemplate,
   isNodeRestrictedRpcForFree,
+  isRpcChildLockedByParent,
   isRpcChildType,
 } from "./rpcTemplates";
 
@@ -737,6 +738,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   const isRpcChild = isRpcChildType(selectedNode.type);
   const isFreeRpcChildLocked =
     !isPremiumOrAdmin && (isRpcChild || isNodeRestrictedRpcForFree(selectedNode, nodes, isPremiumOrAdmin));
+  const isRpcChildGloballyLocked = isRpcChildLockedByParent(selectedNode, nodes);
+  const isRpcChildLocked = isFreeRpcChildLocked || isRpcChildGloballyLocked;
   const isFreeRpcParentLocked = !isPremiumOrAdmin && isRpcParent;
   const isTextBased =
     selectedNode.type === "name-text" ||
@@ -747,8 +750,8 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
     selectedNode.type === "profile-image" ||
     selectedNode.type === "image";
 
-  const transformDimensionLocked = selectedNode.locked || isFreeRpcChildLocked || isFreeRpcParentLocked;
-  const transformPositionLocked = selectedNode.locked || isFreeRpcChildLocked;
+  const transformDimensionLocked = selectedNode.locked || isRpcChildLocked;
+  const transformPositionLocked = selectedNode.locked || isRpcChildLocked;
 
   return (
     <div
@@ -1941,6 +1944,34 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               />
             </div>
 
+            {isPremiumOrAdmin && (
+              <label
+                className="flex items-center justify-between p-1.5 rounded bg-[#0d0d12] border border-[#22222c] cursor-pointer hover:border-[#323240] transition-colors"
+                title="Lock all internal RPC elements to preserve relative layout and scale proportionally when resizing the container"
+              >
+                <div className="pr-2">
+                  <div className="text-[10px] font-semibold text-white flex items-center gap-1">
+                    <Lock size={10} className={selectedNode.config.rpcElementsLocked ? "text-amber-400" : "text-neutral-400"} />
+                    <span>Lock All Elements</span>
+                  </div>
+                  <div className="text-[9px] text-neutral-400">
+                    Locks child elements &amp; scales proportionally on parent resize
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(selectedNode.config.rpcElementsLocked)}
+                  onChange={(e) =>
+                    patchConfig({
+                      rpcElementsLocked: e.target.checked,
+                    })
+                  }
+                  data-testid="rpc-lock-all-elements-toggle"
+                  className="accent-red-500 shrink-0"
+                />
+              </label>
+            )}
+
             <div>
               <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Container Resize Behavior</label>
               <select
@@ -2151,6 +2182,19 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               </div>
               <p className="text-[9px] text-amber-200/80 leading-relaxed">
                 Free accounts cannot modify, resize, or reposition child elements inside Custom RPC Embed.
+              </p>
+            </div>
+          ) : isRpcChildGloballyLocked ? (
+            <div
+              className="p-2 rounded-lg bg-amber-950/35 border border-amber-700/50 text-amber-200 text-[10px] space-y-1"
+              data-testid="rpc-child-global-locked-notice"
+            >
+              <div className="font-bold flex items-center gap-1">
+                <Lock size={11} />
+                <span>All Elements Locked</span>
+              </div>
+              <p className="text-[9px] text-amber-200/80 leading-relaxed">
+                Lock All Elements is enabled on this Custom RPC container. Disable it on the parent container to edit or move individual elements.
               </p>
             </div>
           ) : (

@@ -133,15 +133,14 @@ const DEFAULT_FREE_RPC_TEMPLATES: Record<string, PermittedRpcTemplateRule> = {
     parentWidth: 380,
     parentHeight: 168,
     children: [
-      { type: "rpc-status", x: 16, y: 12, width: 220, height: 20 },
-      { type: "rpc-timestamp", x: 244, y: 12, width: 120, height: 20 },
-      { type: "rpc-icon", x: 16, y: 40, width: 72, height: 72 },
-      { type: "rpc-icon", x: 68, y: 92, width: 24, height: 24 },
-      { type: "rpc-title", x: 100, y: 42, width: 264, height: 24 },
-      { type: "rpc-details", x: 100, y: 68, width: 264, height: 20 },
-      { type: "rpc-state", x: 100, y: 90, width: 264, height: 20 },
-      { type: "rpc-achievement", x: 16, y: 124, width: 164, height: 28 },
-      { type: "rpc-buttons", x: 188, y: 124, width: 176, height: 28 },
+      { type: "rpc-status", x: 16, y: 12, width: 348, height: 18 },
+      { type: "rpc-icon", x: 16, y: 38, width: 92, height: 92 },
+      { type: "rpc-icon", x: 88, y: 110, width: 24, height: 24 },
+      { type: "rpc-title", x: 120, y: 38, width: 244, height: 22 },
+      { type: "rpc-details", x: 120, y: 62, width: 244, height: 18 },
+      { type: "rpc-state", x: 120, y: 82, width: 244, height: 18 },
+      { type: "rpc-timestamp", x: 120, y: 102, width: 244, height: 18 },
+      { type: "rpc-buttons", x: 120, y: 126, width: 244, height: 28 },
     ],
   },
   "rpc-tpl-minimal": {
@@ -171,6 +170,18 @@ const DEFAULT_FREE_RPC_TEMPLATES: Record<string, PermittedRpcTemplateRule> = {
     ],
   },
 };
+
+const LEGACY_DEFAULT_RPC_CHILDREN = [
+  { type: "rpc-status", x: 16, y: 12, width: 220, height: 20 },
+  { type: "rpc-timestamp", x: 244, y: 12, width: 120, height: 20 },
+  { type: "rpc-icon", x: 16, y: 40, width: 72, height: 72 },
+  { type: "rpc-icon", x: 68, y: 92, width: 24, height: 24 },
+  { type: "rpc-title", x: 100, y: 42, width: 264, height: 24 },
+  { type: "rpc-details", x: 100, y: 68, width: 264, height: 20 },
+  { type: "rpc-state", x: 100, y: 90, width: 264, height: 20 },
+  { type: "rpc-achievement", x: 16, y: 124, width: 164, height: 28 },
+  { type: "rpc-buttons", x: 188, y: 124, width: 176, height: 28 },
+];
 
 function validateRpcEmbedDocForFree(
   doc: any,
@@ -238,40 +249,83 @@ function validateRpcEmbedDocForFree(
       };
     }
 
-    if (
-      typeof rule.parentWidth === "number" &&
-      typeof rule.parentHeight === "number" &&
-      (Math.abs((embed.width || 0) - rule.parentWidth) > 2 || Math.abs((embed.height || 0) - rule.parentHeight) > 2)
-    ) {
+    // Free accounts can resize the parent Custom RPC container (within safe bounds),
+    // while internal children remain locked to the template structure (either exact default
+    // coordinates when unresized, or responsively fitted within the resized container).
+    const embedW = Number(embed.width) || 0;
+    const embedH = Number(embed.height) || 0;
+    if (embedW < 180 || embedH < 60 || embedW > 1600 || embedH > 1200) {
       return {
         valid: false,
-        error: "Resizing or stretching the Custom RPC container requires Premium.",
+        error: "Custom RPC container dimensions must be between 180x60 and 1600x1200.",
       };
     }
 
-    if (Array.isArray(rule.children)) {
-      if (children.length !== rule.children.length) {
+    const isDefaultSize =
+      typeof rule.parentWidth === "number" &&
+      typeof rule.parentHeight === "number" &&
+      Math.abs(embedW - rule.parentWidth) <= 2 &&
+      Math.abs(embedH - rule.parentHeight) <= 2;
+
+    const expectedChildren =
+      tplId === "rpc-tpl-default" && children.length === LEGACY_DEFAULT_RPC_CHILDREN.length
+        ? LEGACY_DEFAULT_RPC_CHILDREN
+        : rule.children;
+
+    if (Array.isArray(expectedChildren)) {
+      if (children.length !== expectedChildren.length) {
         return {
           valid: false,
           error: "Adding, removing, or duplicating Rich Presence child elements requires Premium.",
         };
       }
-      for (const expected of rule.children) {
-        const match = children.find(
-          (c) =>
-            c.type === expected.type &&
-            Math.abs((c.x || 0) - expected.x) <= 2 &&
-            Math.abs((c.y || 0) - expected.y) <= 2 &&
-            Math.abs((c.width || 0) - expected.width) <= 2 &&
-            Math.abs((c.height || 0) - expected.height) <= 2 &&
-            c.config?.rpcDataSource !== "custom" &&
-            !c.config?.rpcIsDecorative
-        );
-        if (!match) {
+      if (isDefaultSize) {
+        for (const expected of expectedChildren) {
+          const match = children.find(
+            (c) =>
+              c.type === expected.type &&
+              Math.abs((c.x || 0) - expected.x) <= 2 &&
+              Math.abs((c.y || 0) - expected.y) <= 2 &&
+              Math.abs((c.width || 0) - expected.width) <= 2 &&
+              Math.abs((c.height || 0) - expected.height) <= 2 &&
+              c.config?.rpcDataSource !== "custom" &&
+              !c.config?.rpcIsDecorative
+          );
+          if (!match) {
+            return {
+              valid: false,
+              error: "Customizing, moving, or resizing child elements inside Custom RPC requires Premium.",
+            };
+          }
+        }
+      } else {
+        const expectedTypes = expectedChildren.map((r) => r.type).sort();
+        const actualTypes = children.map((c) => c.type).sort();
+        const typesMatch =
+          expectedTypes.length === actualTypes.length &&
+          expectedTypes.every((t, idx) => t === actualTypes[idx]);
+        if (!typesMatch) {
           return {
             valid: false,
             error: "Customizing, moving, or resizing child elements inside Custom RPC requires Premium.",
           };
+        }
+        for (const c of children) {
+          if (
+            c.config?.rpcDataSource === "custom" ||
+            c.config?.rpcIsDecorative ||
+            (c.x || 0) < -2 ||
+            (c.y || 0) < -2 ||
+            (c.width || 0) < 8 ||
+            (c.height || 0) < 8 ||
+            (c.x || 0) + (c.width || 0) > embedW + 2 ||
+            (c.y || 0) + (c.height || 0) > embedH + 2
+          ) {
+            return {
+              valid: false,
+              error: "Customizing, moving, or resizing child elements inside Custom RPC requires Premium.",
+            };
+          }
         }
       }
     }
