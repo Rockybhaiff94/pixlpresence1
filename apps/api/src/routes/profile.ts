@@ -9,6 +9,7 @@ import { presenceManager } from '../services/presenceManager';
 import { getUserCapabilities, validateProfileCapabilities } from '../services/entitlements';
 import { getUserOwnedBadgeIds, validateBadgeOwnershipInDoc } from '../services/badgeInventory';
 import { parseDesignConfigObject } from '../services/profileSyncService';
+import { isTestAccountProfile } from '../services/testAccountFilter';
 import { resolveDiscordAvatarUrl, resolveDiscordBannerUrl } from '../auth';
 import {
   createHistorySnapshotTx,
@@ -177,6 +178,13 @@ profileRouter.get('/u/:username', async (req: any, res) => {
 
     // Check visibility & draft publication permissions
     const isOwner = Boolean(viewer && viewer.id === user.id);
+    if (
+      process.env.NODE_ENV === 'production' &&
+      !isOwner &&
+      isTestAccountProfile({ designConfig: user.profile.designConfig, user })
+    ) {
+      return res.status(404).json({ error: 'Profile not found' });
+    }
     const isPreviewMode = req.query.preview === '1' || req.query.preview === 'true';
 
     if (user.profile.visibility === 'PRIVATE' && !isOwner) {

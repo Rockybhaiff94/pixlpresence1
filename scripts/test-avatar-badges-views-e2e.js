@@ -14,6 +14,13 @@ try {
   ({ chromium } = require("C:/Users/Acer/AppData/Roaming/npm/node_modules/playwright"));
 }
 
+const {
+  assertSafeTestDatabase,
+  buildTestProfileDesignConfig,
+  createE2eRunTracker,
+} = require("./lib/e2eTestHarness");
+
+assertSafeTestDatabase();
 const { prisma } = require("@discord-rpc/database");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -97,76 +104,85 @@ async function apiJson(token, pathname, method = "GET", body = undefined) {
 }
 
 async function run() {
+  const tracker = createE2eRunTracker(prisma);
   const suffix = Date.now().toString(36);
   const tokenFree = crypto.randomBytes(32).toString("hex");
   const tokenPremium = crypto.randomBytes(32).toString("hex");
   const tokenAdmin = crypto.randomBytes(32).toString("hex");
 
-  const userFree = await prisma.user.create({
-    data: {
-      username: `abv_free_${suffix}`,
-      globalName: `Free ABV ${suffix}`,
-      discordId: `6661${Date.now().toString().slice(-10)}`,
-      role: "USER",
-      premiumStatus: false,
-      nitroStatus: 0,
-      badges: JSON.stringify(["early_supporter"]),
-      appToken: tokenFree,
-      profile: {
-        create: {
-          displayName: `Free ABV ${suffix}`,
-          visibility: "PUBLIC",
-          views: 15,
-        },
-      },
-    },
-  });
-
-  const userPremium = await prisma.user.create({
-    data: {
-      username: `abv_prem_${suffix}`,
-      globalName: `Prem ABV ${suffix}`,
-      discordId: `6662${Date.now().toString().slice(-10)}`,
-      role: "USER",
-      premiumStatus: true,
-      nitroStatus: 2,
-      badges: JSON.stringify(["early_supporter", "verified"]),
-      appToken: tokenPremium,
-      profile: {
-        create: {
-          displayName: `Prem ABV ${suffix}`,
-          visibility: "PUBLIC",
-          views: 1250,
-        },
-      },
-    },
-  });
-
-  const userAdmin = await prisma.user.create({
-    data: {
-      username: `abv_admin_${suffix}`,
-      globalName: `Admin ABV ${suffix}`,
-      discordId: `6663${Date.now().toString().slice(-10)}`,
-      role: "ADMIN",
-      premiumStatus: true,
-      nitroStatus: 2,
-      appToken: tokenAdmin,
-      profile: {
-        create: {
-          displayName: `Admin ABV ${suffix}`,
-          visibility: "PUBLIC",
-          views: 100,
-        },
-      },
-    },
-  });
-
+  let userFree;
+  let userPremium;
+  let userAdmin;
   let apiProc;
   let webProc;
   let browser;
   let apiLogs = "";
 
   try {
+    userFree = await prisma.user.create({
+      data: {
+        username: `abv_free_${suffix}`,
+        globalName: `Free ABV ${suffix}`,
+        discordId: `6661${Date.now().toString().slice(-10)}`,
+        role: "USER",
+        premiumStatus: false,
+        nitroStatus: 0,
+        badges: JSON.stringify(["early_supporter"]),
+        appToken: tokenFree,
+        profile: {
+          create: {
+            displayName: `Free ABV ${suffix}`,
+            visibility: "UNLISTED",
+            designConfig: buildTestProfileDesignConfig(tracker.testRunId),
+            views: 15,
+          },
+        },
+      },
+    });
+    tracker.trackUser(userFree.id);
+
+    userPremium = await prisma.user.create({
+      data: {
+        username: `abv_prem_${suffix}`,
+        globalName: `Prem ABV ${suffix}`,
+        discordId: `6662${Date.now().toString().slice(-10)}`,
+        role: "USER",
+        premiumStatus: true,
+        nitroStatus: 2,
+        badges: JSON.stringify(["early_supporter", "verified"]),
+        appToken: tokenPremium,
+        profile: {
+          create: {
+            displayName: `Prem ABV ${suffix}`,
+            visibility: "UNLISTED",
+            designConfig: buildTestProfileDesignConfig(tracker.testRunId),
+            views: 1250,
+          },
+        },
+      },
+    });
+    tracker.trackUser(userPremium.id);
+
+    userAdmin = await prisma.user.create({
+      data: {
+        username: `abv_admin_${suffix}`,
+        globalName: `Admin ABV ${suffix}`,
+        discordId: `6663${Date.now().toString().slice(-10)}`,
+        role: "ADMIN",
+        premiumStatus: true,
+        nitroStatus: 2,
+        appToken: tokenAdmin,
+        profile: {
+          create: {
+            displayName: `Admin ABV ${suffix}`,
+            visibility: "UNLISTED",
+            designConfig: buildTestProfileDesignConfig(tracker.testRunId),
+            views: 100,
+          },
+        },
+      },
+    });
+    tracker.trackUser(userAdmin.id);
     apiProc = spawn("node", ["dist/index.js"], {
       cwd: API_DIR,
       env: { ...process.env, PORT: String(API_PORT), CLIENT_URL: WEB_URL, NODE_ENV: "test" },
@@ -540,7 +556,7 @@ async function run() {
     if (browser) await browser.close().catch(() => {});
     killTree(apiProc);
     killTree(webProc);
-    await prisma.user.deleteMany({ where: { id: { in: [userFree.id, userPremium.id, userAdmin.id] } } }).catch(() => {});
+    await tracker.cleanup();
     await prisma.$disconnect();
   }
 }

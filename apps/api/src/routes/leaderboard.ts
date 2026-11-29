@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '@discord-rpc/database';
+import { buildGenuineLeaderboardWhere, isTestAccountProfile } from '../services/testAccountFilter';
 
 export const leaderboardRouter = Router();
 
@@ -37,15 +38,10 @@ leaderboardRouter.get('/', async (req, res) => {
       monthlyCountMap.set(agg.profileId, agg._count.id);
     });
 
-    // Query genuine public profiles
-    const profiles = await prisma.profile.findMany({
+    // Query genuine public profiles (explicitly excluding E2E test accounts)
+    const profilesRaw = await prisma.profile.findMany({
       where: {
-        visibility: 'PUBLIC',
-        user: {
-          username: {
-            not: '',
-          },
-        },
+        ...buildGenuineLeaderboardWhere(),
         ...(query
           ? {
               OR: [
@@ -63,6 +59,8 @@ leaderboardRouter.get('/', async (req, res) => {
             username: true,
             globalName: true,
             avatar: true,
+            email: true,
+            discordId: true,
             role: true,
             badges: true,
             nitroStatus: true,
@@ -72,6 +70,7 @@ leaderboardRouter.get('/', async (req, res) => {
       },
       take: 200,
     });
+    const profiles = profilesRaw.filter((p) => !isTestAccountProfile(p));
 
     // Sort according to requested category
     let sorted = [...profiles];
