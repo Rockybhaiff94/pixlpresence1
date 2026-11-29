@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@flags-sdk/posthog": "^1.1.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/exporter-logs-otlp-http": "^0.301.2",
     "@opentelemetry/resources": "^3.1.1",
@@ -16,6 +17,7 @@
     "@paddle/paddle-js": "^1.6.6",
     "@vercel/analytics": "^2.0.1",
     "d3-geo": "^3.1.2",
+    "flags": "^4.5.3",
     "framer-motion": "^12.42.2",
     "lucide-react": "^1.23.0",
     "next": "16.2.10",
