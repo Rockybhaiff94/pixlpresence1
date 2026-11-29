@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { io } from "socket.io-client";
 import { getApiBaseUrl, apiFetch } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { formatCompactViews } from "@/lib/numberFormat";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProfileDesignConfig, DEFAULT_DESIGN_CONFIG } from "@/types/studio";
@@ -87,6 +88,12 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
   isPremium = false,
 }) => {
   const router = useRouter();
+  const { user: authUser } = useAuth();
+  const isOwnerViewer = Boolean(
+    authUser?.username &&
+      username &&
+      authUser.username.trim().toLowerCase() === username.trim().toLowerCase()
+  );
   const [entered, setEntered] = useState(false);
   const [viewportDevice, setViewportDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -607,6 +614,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
               document={effectiveProfileBuilderDoc}
               deviceMode={viewportDevice}
               isInteractive={false}
+              isOwner={isOwnerViewer}
               initialVideoMuted={hasEntryScreen && !entered}
               videoPlaybackEnabled={!hasEntryScreen || entered}
               likeState={{

@@ -695,8 +695,6 @@ rpcRouter.patch('/me', requireAuth, async (req: any, res) => {
     const rawData = { ...req.body };
 
     // Separate virtual fields that are not columns in the RichPresence table
-    const largeImageEnabled = rawData.largeImageEnabled !== undefined ? Boolean(rawData.largeImageEnabled) : true;
-    const smallImageEnabled = rawData.smallImageEnabled !== undefined ? Boolean(rawData.smallImageEnabled) : true;
     const buttonSize = ['small', 'medium', 'large'].includes(rawData.buttonSize) ? rawData.buttonSize : 'medium';
 
     // Construct clean data with ONLY legitimate Prisma RichPresence columns
@@ -827,11 +825,14 @@ rpcRouter.patch('/me', requireAuth, async (req: any, res) => {
       currentUser.avatar || currentUser.profile?.avatarUrl
     );
 
+    const effectiveLargeImageEnabled = updatedCustomConfig.largeImageEnabled !== false;
+    const effectiveSmallImageEnabled = updatedCustomConfig.smallImageEnabled !== false;
+
     const fullPayload: any = {
       ...rpc,
       ...updatedCustomConfig,
-      largeImageEnabled,
-      smallImageEnabled,
+      largeImageEnabled: effectiveLargeImageEnabled,
+      smallImageEnabled: effectiveSmallImageEnabled,
       buttonSize,
     };
     if (fullPayload.useProfileAvatar !== false) {

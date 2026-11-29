@@ -323,12 +323,14 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
         return {
           ...raw.activity,
           status: raw.status || "online",
-          hasActivity: Boolean(raw.hasActivity && raw.status !== "offline"),
+          activitySource: raw.activitySource || "discord",
+          hasActivity: Boolean(raw.hasActivity && (raw.status !== "offline" || raw.activitySource === "custom")),
         };
       }
       if (raw.status === "offline" || raw.hasActivity === false) {
         return {
           status: raw.status || "offline",
+          activitySource: raw.activitySource || "none",
           hasActivity: false,
           appName: null,
           details: null,
@@ -336,10 +338,12 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
           largeImage: null,
           smallImage: null,
           timestamps: null,
+          buttons: null,
         };
       }
       return {
         ...raw,
+        smallImage: raw.smallImageEnabled === false ? null : (raw.smallImage || null),
         hasActivity: raw.hasActivity ?? Boolean(raw.appName || raw.details || raw.state),
       };
     };
@@ -365,9 +369,28 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
       if (!active || !pkt) return;
       setLiveRpc(normalizePresencePayload(pkt));
     };
+    const onRpcConfigPacket = (pkt: any) => {
+      if (!active || !pkt) return;
+      setLiveRpc((prev) => {
+        if (prev?.activitySource === "discord" && prev.hasActivity) return prev;
+        const btns: Array<{ label: string; url: string }> = [];
+        if (pkt.button1Enabled !== false && pkt.button1Url) {
+          btns.push({ label: pkt.button1Label || "View Profile", url: pkt.button1Url });
+        }
+        if (pkt.button2Enabled !== false && pkt.button2Url) {
+          btns.push({ label: pkt.button2Label || "Get PixelsRPC", url: pkt.button2Url });
+        }
+        return normalizePresencePayload({
+          ...pkt,
+          activitySource: "custom",
+          hasActivity: pkt.showProfileRpc !== false && Boolean(pkt.appName || pkt.details || pkt.state),
+          buttons: btns.length > 0 ? btns : null,
+        });
+      });
+    };
     socket.on("presence_sync", onPresencePacket);
     socket.on("presence_update", onPresencePacket);
-    socket.on("rpc_update", onPresencePacket);
+    socket.on("rpc_update", onRpcConfigPacket);
 
     const pollInterval = setInterval(async () => {
       if (!socket.connected && active) {

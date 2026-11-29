@@ -99,6 +99,7 @@ interface ProfileBuilderRendererProps {
   document: ProfileBuilderDocument;
   deviceMode: BuilderDeviceMode;
   isInteractive?: boolean;
+  isOwner?: boolean;
   liveData?: ProfileLiveActivityData;
   likeState?: {
     count: number;
@@ -212,6 +213,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
   document,
   deviceMode,
   isInteractive = false,
+  isOwner = false,
   liveData,
   likeState,
   initialVideoMuted = false,
@@ -1535,6 +1537,9 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               : isSmallBinding
                 ? node.config.appIcon || node.config.src || ""
                 : node.config.largeImage || node.config.src || "";
+          if (isSmallBinding && !resolvedSrc && (!isInteractive || activeLive?.activitySource === "custom")) {
+            return null;
+          }
           const smallSrc =
             isSmallBinding || hasExplicitSmallSibling
               ? ""
@@ -1958,8 +1963,12 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           );
         }
 
-        // rpc-buttons: when a live activity is active, use ONLY that activity's synchronized buttons
-        // (never fall back to unrelated template/configured buttons when Spotify/game has 0 buttons)
+        // rpc-buttons:
+        // 1. Hide activity buttons from the profile owner on their own public profile (visitors still see them).
+        // 2. When a live activity is active, use ONLY that activity's synchronized buttons.
+        if (!isInteractive && isOwner) {
+          return null;
+        }
         const configuredBtns = Array.isArray(node.config.rpcButtons)
           ? node.config.rpcButtons.filter((b) => b && typeof b.label === "string" && b.label.trim().length > 0)
           : [];
