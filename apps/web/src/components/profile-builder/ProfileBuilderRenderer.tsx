@@ -2008,7 +2008,14 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 return (
                   <div
                     key={btn.id}
-                    className="flex-1 h-full px-2 rounded-md bg-white/10 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate"
+                    title={
+                      !href && btn.label === "Listen Along"
+                        ? "Listen Along requires Discord Desktop & Spotify Premium (not exposed to external websites by Discord)"
+                        : btn.label
+                    }
+                    className={`flex-1 h-full px-2 rounded-md bg-white/10 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate ${
+                      !href && !isInteractive ? "opacity-75 cursor-not-allowed" : ""
+                    }`}
                   >
                     <span className="truncate">{btn.label || "Link"}</span>
                     {href && <ExternalLink size={9} className="shrink-0 opacity-75" />}

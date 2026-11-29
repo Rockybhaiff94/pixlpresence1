@@ -157,6 +157,26 @@ function sanitizeButtonUrl(raw: unknown): string | null {
   return null;
 }
 
+function buildSpotifyButtons(
+  trackId?: string | null,
+  canListenAlong?: boolean
+): Array<{ label: string; url: string }> | null {
+  const buttons: Array<{ label: string; url: string }> = [];
+  if (trackId && typeof trackId === 'string' && trackId.trim()) {
+    buttons.push({
+      label: 'Play on Spotify',
+      url: `https://open.spotify.com/track/${encodeURIComponent(trackId.trim())}`,
+    });
+  }
+  if (canListenAlong) {
+    buttons.push({
+      label: 'Listen Along',
+      url: '',
+    });
+  }
+  return buttons.length > 0 ? buttons : null;
+}
+
 function normalizeActivityButtons(
   buttonsRaw: unknown,
   buttonUrlsRaw?: unknown
@@ -837,6 +857,11 @@ class PresenceManager {
       const en = normalizeEpochMs(rawAct.timestamps?.end);
       const btns = normalizeActivityButtons(rawAct.buttons, rawAct.metadata?.button_urls);
       const isSp = rawAct.name === 'Spotify' && (rawAct.type === 2 || rawAct.type === 'LISTENING');
+      const spTrackId = rawAct.syncId || rawAct.sync_id || null;
+      const spPartyId = typeof rawAct.party?.id === 'string' ? rawAct.party.id : null;
+      const spFlags = typeof rawAct.flags === 'number' ? rawAct.flags : typeof rawAct.flags?.bitfield === 'number' ? rawAct.flags.bitfield : 0;
+      const spListenAlong = Boolean(isSp && ((spFlags & 32) !== 0 || (spPartyId && spPartyId.startsWith('spotify:'))));
+      const resolvedBtns = btns || (isSp ? buildSpotifyButtons(spTrackId, spListenAlong) : null);
       return {
         name: rawAct.name,
         appName: rawAct.name,
@@ -853,7 +878,7 @@ class PresenceManager {
         startTimestamp: st !== null ? new Date(st).toISOString() : null,
         endTimestamp: en !== null ? new Date(en).toISOString() : null,
         party: rawAct.party?.size ? { size: rawAct.party.size } : null,
-        buttons: btns,
+        buttons: resolvedBtns,
         spotify: isSp
           ? {
               track_id: rawAct.syncId || rawAct.sync_id || null,
@@ -927,6 +952,7 @@ class PresenceManager {
           } : null,
           startTimestamp: spStart !== null ? new Date(spStart).toISOString() : null,
           endTimestamp: spEnd !== null ? new Date(spEnd).toISOString() : null,
+          buttons: buildSpotifyButtons(spotify.track_id || null, Boolean(spotify.track_id)),
           spotify: {
             track_id: spotify.track_id || null,
             song: spotify.song || null,
