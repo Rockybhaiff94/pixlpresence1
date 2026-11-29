@@ -6,6 +6,7 @@ import { AlertCircle, X } from "lucide-react";
 import { io } from "socket.io-client";
 import { ComponentDockViewState } from "../studio/StudioFloatingDock";
 import { apiFetch, getApiBaseUrl } from "@/lib/api";
+import posthog from "posthog-js";
 import { useAuth } from "@/context/AuthContext";
 import {
   BuilderCanvasSettings,
@@ -1704,6 +1705,10 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
         setLastSavedTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       }
       await refreshUser?.();
+      posthog.capture("profile_published", {
+        component_count: publishedDoc.nodes.length,
+        is_premium: isPremium,
+      });
       showToast("Published live to your public Pixel.gg profile!");
     } catch (err: unknown) {
       setSaveStatus("error");
@@ -1820,12 +1825,15 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
     try {
       if (kind === "png") {
         await exportProfileBuilderPng(doc, 1);
+        posthog.capture("profile_exported", { export_format: "png" });
         showToast("Exported profile image (PNG)");
       } else if (kind === "design-json") {
         exportProfileBuilderJson(doc, "design");
+        posthog.capture("profile_exported", { export_format: "design_json" });
         showToast("Exported profile design (JSON)");
       } else {
         exportProfileBuilderJson(doc, "template");
+        posthog.capture("profile_exported", { export_format: "template_json" });
         showToast("Exported reusable profile template");
       }
     } catch {

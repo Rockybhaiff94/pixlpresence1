@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import posthog from "posthog-js";
 import {
   getStoredToken,
   setStoredToken,
@@ -79,6 +80,10 @@ interface AuthContextType {
   refreshUser: () => Promise<void>;
 }
 
+const isPostHogConfigured = Boolean(
+  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST
+);
+
 const AuthContext = createContext<AuthContextType>({
   user: null,
   profile: null,
@@ -102,6 +107,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isFetchingRef = useRef<boolean>(false);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const identifiedUserIdRef = useRef<string | null>(null);
+
+  const identifyUser = useCallback((authenticatedUser: AuthenticatedUser) => {
+    if (!isPostHogConfigured || !authenticatedUser.id) return;
+    if (identifiedUserIdRef.current === authenticatedUser.id) return;
+
+    if (
+      identifiedUserIdRef.current &&
+      identifiedUserIdRef.current !== authenticatedUser.id
+    ) {
+      posthog.reset();
+    }
+
+    posthog.identify(authenticatedUser.id, {
+      username: authenticatedUser.username,
+      role: authenticatedUser.role,
+      ...(authenticatedUser.email ? { email: authenticatedUser.email } : {}),
+      ...(authenticatedUser.globalName ? { name: authenticatedUser.globalName } : {}),
+    });
+    identifiedUserIdRef.current = authenticatedUser.id;
+  }, []);
+
+  const resetPostHogIdentity = useCallback(() => {
+    if (isPostHogConfigured) {
+      posthog.reset();
+    }
+    identifiedUserIdRef.current = null;
+  }, []);
 
   const fetchCurrentUser = useCallback(async (activeToken?: string | null) => {
     if (isFetchingRef.current) return;
@@ -129,6 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfile(data.profile || null);
         setStatus("AUTHENTICATED");
         setCachedUser(data);
+        identifyUser(data);
 
         if (data.appToken) {
           setStoredToken(data.appToken);
@@ -141,6 +175,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.warn("[AuthContext] Backend confirmed session unauthorized (401) and no token found.");
           clearStoredToken();
           clearCachedUser();
+          resetPostHogIdentity();
           setUser(null);
           setProfile(null);
           setToken(null);
@@ -169,7 +204,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isFetchingRef.current = false;
       setLoading(false);
     }
-  }, []);
+  }, [identifyUser, resetPostHogIdentity]);
 
   const setUserState = useCallback((updatedUser: AuthenticatedUser | null) => {
     if (updatedUser) {
@@ -196,6 +231,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(mergedUser);
       setProfile(mergedUser.profile || null);
       setCachedUser(mergedUser);
+      identifyUser(mergedUser);
       setStatus("AUTHENTICATED");
       setLoading(false);
       if (mergedUser.appToken) {
@@ -203,6 +239,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setToken(mergedUser.appToken);
       }
     } else {
+      resetPostHogIdentity();
       setUser(null);
       setProfile(null);
       clearCachedUser();
@@ -211,7 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setStatus("UNAUTHENTICATED");
       setLoading(false);
     }
-  }, []);
+  }, [identifyUser, resetPostHogIdentity]);
 
   useEffect(() => {
     // 1. Rehydrate immediately from persistent local cache on client mount (bypasses SSR null state)
@@ -220,6 +257,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (cached) {
       setUser(cached);
       if (cached.profile) setProfile(cached.profile);
+      identifyUser(cached);
       setStatus("AUTHENTICATED");
       setLoading(false);
     }
@@ -236,6 +274,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (e.newValue) {
           fetchCurrentUser(e.newValue);
         } else {
+          resetPostHogIdentity();
           setUser(null);
           setProfile(null);
           setToken(null);
@@ -248,6 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const parsed = JSON.parse(e.newValue);
             setUser(parsed);
             setProfile(parsed.profile || null);
+            identifyUser(parsed);
             setStatus("AUTHENTICATED");
           } catch (_) {}
         }
@@ -272,7 +312,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener("focus", handleFocus);
       if (retryTimeoutRef.current) clearTimeout(retryTimeoutRef.current);
     };
-  }, [fetchCurrentUser]);
+  }, [fetchCurrentUser, identifyUser, resetPostHogIdentity]);
 
   const login = async (newToken: string, initialUser?: AuthenticatedUser) => {
     setStoredToken(newToken);
@@ -288,6 +328,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(initialUser);
       setProfile(initialUser.profile || null);
       setCachedUser(initialUser);
+      identifyUser(initialUser);
       setStatus("AUTHENTICATED");
       setLoading(false);
     } else {
@@ -302,6 +343,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     clearStoredToken();
     clearCachedUser();
+    resetPostHogIdentity();
     setUser(null);
     setProfile(null);
     setToken(null);

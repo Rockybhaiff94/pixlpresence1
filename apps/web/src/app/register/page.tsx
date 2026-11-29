@@ -8,6 +8,7 @@ import { Navbar } from "@/components/nothing/Navbar";
 import { Footer } from "@/components/nothing/Footer";
 import { Button } from "@/components/nothing/Button";
 import { useAuth } from "@/context/AuthContext";
+import posthog from "posthog-js";
 
 function RegisterContent() {
   const router = useRouter();
@@ -52,6 +53,7 @@ function RegisterContent() {
         throw new Error(data.error || "Registration failed");
       }
       await login(data.token, data.user);
+      posthog.capture("account_created", { registration_method: "password" });
       router.push("/account");
     } catch (err: any) {
       setError(err.message || "Registration failed. Please try again.");
