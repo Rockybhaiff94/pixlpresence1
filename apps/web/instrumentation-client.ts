@@ -2,12 +2,21 @@ import posthog from "posthog-js";
 
 const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+let apiHost =
+  process.env.NODE_ENV === "production" ? "pixelgg-api.onrender.com" : "localhost";
+
+if (process.env.NEXT_PUBLIC_API_URL) {
+  try {
+    apiHost = new URL(process.env.NEXT_PUBLIC_API_URL).hostname;
+  } catch {}
+}
 
 if (token && host) {
   posthog.init(token, {
     api_host: host,
     defaults: "2026-08-30",
     capture_exceptions: true,
+    tracing_headers: [apiHost],
     debug: process.env.NODE_ENV === "development",
   });
 } else if (process.env.NODE_ENV === "development") {
