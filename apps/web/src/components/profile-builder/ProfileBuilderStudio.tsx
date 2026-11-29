@@ -23,6 +23,7 @@ import {
   MAX_NESTING_DEPTH,
   cloneNodeTree,
   countHeartNodes,
+  createBuilderId,
   createDefaultReferenceDocument,
   createNodeFromRegistry,
   createNodeTreeFromRegistry,
@@ -66,6 +67,13 @@ import {
 } from "./boundaryConstraints";
 import { SecondaryDockPanelSystem } from "./SecondaryDockPanelSystem";
 import { AddElementsModal } from "./AddElementsModal";
+import {
+  ConnectedSocialOption,
+  SocialMediaWorkflowModal,
+  SocialWorkflowConfirmPayload,
+} from "./SocialMediaWorkflowModal";
+import { createDefaultSocialBadgeConfig } from "./unifiedBadge";
+import { extractSocialHandle } from "@/components/studio/socialsEngine";
 import {
   DEFAULT_SECONDARY_DOCK_STATE,
   SecondaryDockState,
@@ -157,6 +165,10 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
     DEFAULT_SECONDARY_DOCK_STATE
   );
   const [isAddElementsModalOpen, setIsAddElementsModalOpen] = useState(false);
+  const [isSocialWorkflowOpen, setIsSocialWorkflowOpen] = useState(false);
+  const [savedProfileLinks, setSavedProfileLinks] = useState<
+    Array<{ id: string; label: string; url: string; icon?: string | null; color?: string | null; visibility?: boolean }>
+  >([]);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [mediaModalState, setMediaModalState] = useState<{
     open: boolean;
@@ -476,10 +488,47 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
       .finally(() => {
         if (active) setBadgeInventoryLoading(false);
       });
+    apiFetch("/api/profile/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((me) => {
+        if (!active || !me || !Array.isArray(me.links)) return;
+        setSavedProfileLinks(me.links);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, [authStatus]);
+
+  const connectedSocialOptions: ConnectedSocialOption[] = useMemo(() => {
+    const options: ConnectedSocialOption[] = [];
+    if (user?.discordId) {
+      const discordHandle = user.globalName || user.username || user.discordId;
+      options.push({
+        id: `oauth-discord-${user.discordId}`,
+        platform: "discord",
+        label: "Discord",
+        url: `https://discord.com/users/${user.discordId}`,
+        handle: discordHandle,
+        sourceType: "oauth-connected",
+        iconColor: "#5865F2",
+      });
+    }
+    for (const link of savedProfileLinks) {
+      if (!link || !link.url) continue;
+      const plat = (link.icon || "globe").toLowerCase();
+      options.push({
+        id: link.id,
+        platform: plat,
+        label: link.label || plat,
+        url: link.url,
+        handle: extractSocialHandle(link.url, plat, link.label),
+        sourceType: "saved-link",
+        iconColor: link.color || undefined,
+      });
+    }
+    return options;
+  }, [savedProfileLinks, user]);
 
   const liveData: ProfileLiveActivityData = useMemo(
     () => ({
@@ -943,6 +992,12 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
         reportRestrictedFeature(
           "Adding custom Rich Presence child elements requires a Premium subscription."
         );
+        return null;
+      }
+
+      if (type === "social-group" && !extra) {
+        setIsAddElementsModalOpen(false);
+        setIsSocialWorkflowOpen(true);
         return null;
       }
 
@@ -2307,6 +2362,60 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
           onClose={() => setBadgeModalState(null)}
         />
       )}
+
+      <SocialMediaWorkflowModal
+        isOpen={isSocialWorkflowOpen}
+        onClose={() => setIsSocialWorkflowOpen(false)}
+        connectedOptions={connectedSocialOptions}
+        onSaveManualLink={async (payload) => {
+          if (authStatus !== "AUTHENTICATED") return;
+          const res = await apiFetch("/api/profile/me/links", {
+            method: "POST",
+            body: JSON.stringify({
+              url: payload.url,
+              label: payload.label,
+              icon: payload.platform,
+              color: payload.color,
+              visibility: true,
+            }),
+          });
+          if (res.ok) {
+            const created = await res.json();
+            if (created && created.id) {
+              setSavedProfileLinks((prev) => [...prev, created]);
+            }
+          }
+        }}
+        onConfirmAdd={(payload: SocialWorkflowConfirmPayload) => {
+          const newId = insertComponent("social-group", null, undefined, undefined, {
+            name: payload.label,
+            width: 148,
+            height: 40,
+            config: {
+              socialItems: [
+                {
+                  id: createBuilderId("soc"),
+                  platform: payload.platform,
+                  url: payload.url,
+                  label: payload.label,
+                  tooltip: payload.label,
+                  visible: true,
+                  style: "pill",
+                  iconColor: payload.iconColor,
+                },
+              ],
+              socialBadgeConfig: createDefaultSocialBadgeConfig(),
+            },
+          });
+          if (newId) {
+            setSecondaryDockState((prev) => ({
+              ...prev,
+              isPanelOpen: true,
+              activeSection: "properties",
+            }));
+          }
+        }}
+      />
 
       {/* Non-intrusive Toast Notification */}
       {toastMsg && (

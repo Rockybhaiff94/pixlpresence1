@@ -105,10 +105,10 @@ export const PROFILE_BUILDER_REGISTRY: Record<BuilderComponentType, ComponentReg
     type: "badges-group",
     category: "profile",
     label: "Badges",
-    shortDesc: "Editable Creator, Premium & Dev badges",
-    defaultWidth: 340,
-    defaultHeight: 34,
-    minWidth: 90,
+    shortDesc: "Independent achievement or profile badge",
+    defaultWidth: 148,
+    defaultHeight: 40,
+    minWidth: 36,
     minHeight: 26,
     canHaveChildren: false,
     preferEmbedParent: true,
@@ -117,10 +117,10 @@ export const PROFILE_BUILDER_REGISTRY: Record<BuilderComponentType, ComponentReg
     type: "social-group",
     category: "profile",
     label: "Social Media",
-    shortDesc: "Configurable platform links & handles",
-    defaultWidth: 440,
-    defaultHeight: 44,
-    minWidth: 100,
+    shortDesc: "Independent social platform link or badge",
+    defaultWidth: 148,
+    defaultHeight: 40,
+    minWidth: 36,
     minHeight: 32,
     canHaveChildren: false,
     preferEmbedParent: true,
@@ -760,6 +760,8 @@ export function createNodeFromRegistry(
       };
       break;
     case "badges-group":
+      base.width = 148;
+      base.height = 40;
       base.config = {
         badges: [
           {
@@ -771,28 +773,6 @@ export function createNodeFromRegistry(
             borderColor: "#7f1d1d",
             borderRadius: 6,
             tooltip: "Verified Studio Creator",
-            visible: true,
-          },
-          {
-            id: createBuilderId("bdg"),
-            label: "Premium",
-            icon: "premium",
-            color: "#e4e4e7",
-            backgroundColor: "#18181f",
-            borderColor: "#32323d",
-            borderRadius: 6,
-            tooltip: "Pixel.gg Studio Pro",
-            visible: true,
-          },
-          {
-            id: createBuilderId("bdg"),
-            label: "Dev",
-            icon: "dev",
-            color: "#d4d4d8",
-            backgroundColor: "#141419",
-            borderColor: "#2b2b34",
-            borderRadius: 6,
-            tooltip: "System Developer",
             visible: true,
           },
         ],
@@ -872,13 +852,11 @@ export function createNodeFromRegistry(
       };
       break;
     case "social-group":
+      base.width = 148;
+      base.height = 40;
       base.config = {
         socialItems: [
           { id: createBuilderId("soc"), platform: "discord", url: "https://discord.gg/pixelgg", label: "Discord", tooltip: "Discord Server", visible: true, style: "pill" },
-          { id: createBuilderId("soc"), platform: "youtube", url: "https://youtube.com", label: "YouTube", tooltip: "YouTube Channel", visible: true, style: "pill" },
-          { id: createBuilderId("soc"), platform: "github", url: "https://github.com", label: "GitHub", tooltip: "GitHub Repositories", visible: true, style: "pill" },
-          { id: createBuilderId("soc"), platform: "x", url: "https://x.com", label: "X", tooltip: "X / Twitter", visible: true, style: "pill" },
-          { id: createBuilderId("soc"), platform: "instagram", url: "https://instagram.com", label: "Instagram", tooltip: "Instagram", visible: true, style: "pill" },
         ],
       };
       break;
