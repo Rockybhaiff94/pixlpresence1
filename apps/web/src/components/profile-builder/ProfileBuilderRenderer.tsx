@@ -1537,7 +1537,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               : isSmallBinding
                 ? node.config.appIcon || node.config.src || ""
                 : node.config.largeImage || node.config.src || "";
-          if (isSmallBinding && !resolvedSrc && (!isInteractive || activeLive?.activitySource === "custom")) {
+          if (!resolvedSrc && !isInteractive) {
+            return null;
+          }
+          if (isSmallBinding && !resolvedSrc && activeLive?.activitySource === "custom") {
             return null;
           }
           const smallSrc =
@@ -1910,57 +1913,9 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           );
         }
 
+        // Phase 5: No achievements or achievement placeholders may be rendered in the RPC activity banner
         if (node.type === "rpc-achievement") {
-          const isDecorative = Boolean(node.config.rpcIsDecorative);
-          let syncedValue = "";
-          if (!isDecorative && activeLive) {
-            const streaks = Array.isArray(activeLive.streaks) ? activeLive.streaks : [];
-            const stats = Array.isArray(activeLive.statistics) ? activeLive.statistics : [];
-            const enabledStreak = streaks.find((s) => s && s.enabled !== false && (s.value || s.label));
-            const enabledStat = stats.find((s) => s && s.enabled !== false && (s.value || s.label));
-            if (enabledStreak) {
-              syncedValue = `${String(enabledStreak.label || "Streak")}: ${String(enabledStreak.value || "")}`.trim();
-            } else if (enabledStat) {
-              syncedValue = `${String(enabledStat.label || "Stat")}: ${String(enabledStat.value || "")}`.trim();
-            }
-          }
-
-          const displayLabel = isDecorative
-            ? node.config.rpcCustomLabel || node.config.rpcAchievementLabel || "Custom Badge"
-            : syncedValue;
-
-          if (!displayLabel && !isInteractive) {
-            return null;
-          }
-
-          return (
-            <div
-              className="w-full h-full px-2 flex items-center gap-1.5 overflow-hidden select-none"
-              data-testid={`rpc-child-${node.type}`}
-              data-rpc-decorative={isDecorative ? "true" : "false"}
-              style={{
-                backgroundColor: node.style.backgroundColor || "#17171f",
-                borderColor: node.style.borderColor || "#292934",
-                borderWidth: `${node.style.borderWidth ?? 1}px`,
-                borderStyle: "solid",
-                borderRadius: `${node.style.borderRadius ?? 8}px`,
-                fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
-                fontSize: `${node.config.fontSize ?? 10}px`,
-                fontWeight: node.config.fontWeight ?? 600,
-                color: displayLabel ? node.config.color || "#e4e4e7" : "#71717a",
-              }}
-            >
-              <Award size={11} className="shrink-0 opacity-80" />
-              <span className="truncate flex-1">
-                {displayLabel || "No synced achievement/streak"}
-              </span>
-              {isDecorative && (
-                <span className="text-[8px] px-1 py-0.5 rounded bg-white/10 text-neutral-300 uppercase shrink-0">
-                  Custom
-                </span>
-              )}
-            </div>
-          );
+          return null;
         }
 
         // rpc-buttons:
@@ -1982,7 +1937,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                   url: b.url || "",
                 }))
             : [];
-        const buttonsToRender = useLive && activeLive ? liveBtns : isOfflineLive && !isInteractive ? [] : configuredBtns;
+        const rawButtonsToRender = useLive && activeLive ? liveBtns : isOfflineLive && !isInteractive ? [] : configuredBtns;
+        const buttonsToRender = rawButtonsToRender
+          .map((btn) => ({ ...btn, href: sanitizeExternalUrl(btn.url) }))
+          .filter((btn): btn is typeof btn & { href: string } => Boolean(btn.href));
 
         if (buttonsToRender.length === 0 && !isInteractive) {
           return null;
@@ -1990,7 +1948,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
 
         return (
           <div
-            className="w-full h-full flex items-center gap-1.5 overflow-hidden select-none"
+            className="w-full h-full flex flex-wrap items-center gap-1.5 overflow-hidden select-none"
             data-testid={`rpc-child-${node.type}`}
           >
             {buttonsToRender.length === 0 ? (
@@ -1999,7 +1957,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               </div>
             ) : (
               buttonsToRender.slice(0, 2).map((btn) => {
-                const href = sanitizeExternalUrl(btn.url);
+                const href = btn.href;
                 if (!isInteractive && href) {
                   return (
                     <a
@@ -2007,7 +1965,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                       href={href}
                       target={href.startsWith("http") ? "_blank" : undefined}
                       rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                      className="flex-1 h-full px-2 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate transition-colors"
+                      className="flex-1 min-w-[96px] h-full px-2 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate transition-colors"
                     >
                       <span className="truncate">{btn.label || "Link"}</span>
                       <ExternalLink size={9} className="shrink-0 opacity-75" />
@@ -2017,17 +1975,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 return (
                   <div
                     key={btn.id}
-                    title={
-                      !href && btn.label === "Listen Along"
-                        ? "Listen Along requires Discord Desktop & Spotify Premium (not exposed to external websites by Discord)"
-                        : btn.label
-                    }
-                    className={`flex-1 h-full px-2 rounded-md bg-white/10 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate ${
-                      !href && !isInteractive ? "opacity-75 cursor-not-allowed" : ""
-                    }`}
+                    className="flex-1 min-w-[96px] h-full px-2 rounded-md bg-white/10 border border-white/15 text-[10px] font-semibold text-white flex items-center justify-center gap-1 truncate"
                   >
                     <span className="truncate">{btn.label || "Link"}</span>
-                    {href && <ExternalLink size={9} className="shrink-0 opacity-75" />}
+                    <ExternalLink size={9} className="shrink-0 opacity-75" />
                   </div>
                 );
               })

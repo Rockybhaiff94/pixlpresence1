@@ -112,25 +112,11 @@ export function normalizeNativeActivities(
                 : typeof raw.syncId === "string" && raw.syncId.trim()
                     ? raw.syncId.trim()
                     : null;
-        const partyId = typeof raw.party?.id === "string" ? raw.party.id : null;
-        const flags = typeof raw.flags === "number" ? raw.flags : 0;
-        const canListenAlong = Boolean(
-            isSpotify && ((flags & 32) !== 0 || (partyId && partyId.startsWith("spotify:")))
-        );
-
-        if (isSpotify && normalizedButtons.length === 0) {
-            if (spotifyTrackId) {
-                normalizedButtons.push({
-                    label: "Play on Spotify",
-                    url: `https://open.spotify.com/track/${encodeURIComponent(spotifyTrackId)}`
-                });
-            }
-            if (canListenAlong) {
-                normalizedButtons.push({
-                    label: "Listen Along",
-                    url: ""
-                });
-            }
+        if (isSpotify && normalizedButtons.length === 0 && spotifyTrackId) {
+            normalizedButtons.push({
+                label: "Play on Spotify",
+                url: `https://open.spotify.com/track/${encodeURIComponent(spotifyTrackId)}`
+            });
         }
 
         const partySize = Array.isArray(raw.party?.size) && raw.party.size.length === 2

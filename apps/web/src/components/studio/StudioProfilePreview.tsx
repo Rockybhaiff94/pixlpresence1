@@ -60,6 +60,7 @@ interface StudioProfilePreviewProps {
   data: PreviewData;
   isInteractiveEditor?: boolean;
   isPremium?: boolean;
+  isOwner?: boolean;
   activeElementId?: string | null;
   inlineEditingId?: string | null;
   onSelectElement?: (elementId: string | null) => void;
@@ -103,6 +104,7 @@ export const StudioProfilePreview: React.FC<StudioProfilePreviewProps> = ({
   data,
   isInteractiveEditor = false,
   isPremium = false,
+  isOwner = false,
   activeElementId,
   inlineEditingId,
   onSelectElement,
@@ -1260,6 +1262,7 @@ export const StudioProfilePreview: React.FC<StudioProfilePreviewProps> = ({
                     data={data.discordPresence}
                     isInteractiveEditor={isInteractiveEditor}
                     isPremium={isPremiumUser}
+                    isOwner={isOwner}
                   />
                 </div>
               );

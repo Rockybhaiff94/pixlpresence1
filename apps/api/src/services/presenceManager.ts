@@ -158,8 +158,7 @@ function sanitizeButtonUrl(raw: unknown): string | null {
 }
 
 function buildSpotifyButtons(
-  trackId?: string | null,
-  canListenAlong?: boolean
+  trackId?: string | null
 ): Array<{ label: string; url: string }> | null {
   const buttons: Array<{ label: string; url: string }> = [];
   if (trackId && typeof trackId === 'string' && trackId.trim()) {
@@ -168,12 +167,8 @@ function buildSpotifyButtons(
       url: `https://open.spotify.com/track/${encodeURIComponent(trackId.trim())}`,
     });
   }
-  if (canListenAlong) {
-    buttons.push({
-      label: 'Listen Along',
-      url: '',
-    });
-  }
+  // Note: Discord's Listen Along uses an internal Gateway/IPC SYNC session with no public web URL.
+  // Do not fabricate a broken/empty-URL button when no supported web action exists.
   return buttons.length > 0 ? buttons : null;
 }
 
@@ -858,10 +853,7 @@ class PresenceManager {
       const btns = normalizeActivityButtons(rawAct.buttons, rawAct.metadata?.button_urls);
       const isSp = rawAct.name === 'Spotify' && (rawAct.type === 2 || rawAct.type === 'LISTENING');
       const spTrackId = rawAct.syncId || rawAct.sync_id || null;
-      const spPartyId = typeof rawAct.party?.id === 'string' ? rawAct.party.id : null;
-      const spFlags = typeof rawAct.flags === 'number' ? rawAct.flags : typeof rawAct.flags?.bitfield === 'number' ? rawAct.flags.bitfield : 0;
-      const spListenAlong = Boolean(isSp && ((spFlags & 32) !== 0 || (spPartyId && spPartyId.startsWith('spotify:'))));
-      const resolvedBtns = btns || (isSp ? buildSpotifyButtons(spTrackId, spListenAlong) : null);
+      const resolvedBtns = btns || (isSp ? buildSpotifyButtons(spTrackId) : null);
       return {
         name: rawAct.name,
         appName: rawAct.name,
@@ -952,7 +944,7 @@ class PresenceManager {
           } : null,
           startTimestamp: spStart !== null ? new Date(spStart).toISOString() : null,
           endTimestamp: spEnd !== null ? new Date(spEnd).toISOString() : null,
-          buttons: buildSpotifyButtons(spotify.track_id || null, Boolean(spotify.track_id)),
+          buttons: buildSpotifyButtons(spotify.track_id || null),
           spotify: {
             track_id: spotify.track_id || null,
             song: spotify.song || null,

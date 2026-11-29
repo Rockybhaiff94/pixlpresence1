@@ -642,6 +642,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
         ) : hasActiveEmbeds ? (
           <StudioProfilePreview
             config={activeConfig}
+            isOwner={isOwnerViewer}
             data={{
               username,
               displayName,

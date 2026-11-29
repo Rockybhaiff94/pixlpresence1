@@ -41,6 +41,8 @@ export interface DiscordRpcData {
   } | null;
   partySize?: number | null;
   partyMax?: number | null;
+  activitySource?: string | null;
+  smallImageEnabled?: boolean | null;
   buttons?: Array<{ label: string; url: string }> | null;
   button1Enabled?: boolean | null;
   button1Label?: string | null;
@@ -66,6 +68,7 @@ interface DiscordRpcCardProps {
   data?: DiscordRpcData | null;
   isInteractiveEditor?: boolean;
   isPremium?: boolean;
+  isOwner?: boolean;
 }
 
 export function DiscordRpcCard({
@@ -73,6 +76,7 @@ export function DiscordRpcCard({
   data,
   isInteractiveEditor = false,
   isPremium = false,
+  isOwner = false,
 }: DiscordRpcCardProps) {
   const [elapsed, setElapsed] = useState<string>("");
 
@@ -170,23 +174,31 @@ export function DiscordRpcCard({
     return null;
   };
 
-  const buttons: Array<{ label: string; url: string | null }> = [];
-  if (Array.isArray(rpc.buttons) && rpc.buttons.length > 0) {
-    for (const b of rpc.buttons) {
-      if (buttons.length >= 2) break;
-      const label = typeof b?.label === "string" ? b.label.trim() : "";
-      if (!label) continue;
-      buttons.push({ label, url: sanitizeBtnUrl(b.url) });
-    }
-  }
-  if (buttons.length === 0) {
-    if (rpc.button1Enabled !== false && rpc.button1Url) {
-      const u1 = sanitizeBtnUrl(rpc.button1Url);
-      if (u1) buttons.push({ label: rpc.button1Label || "View Profile", url: u1 });
-    }
-    if (rpc.button2Enabled !== false && rpc.button2Url) {
-      const u2 = sanitizeBtnUrl(rpc.button2Url);
-      if (u2) buttons.push({ label: rpc.button2Label || "Get PixelsRPC", url: u2 });
+  const effectiveSmallImage =
+    rpc.activitySource === "custom" && rpc.smallImageEnabled === false
+      ? null
+      : rpc.smallImage || null;
+
+  const buttons: Array<{ label: string; url: string }> = [];
+  const hideButtonsForOwner = Boolean(isOwner && !isInteractiveEditor);
+  if (!hideButtonsForOwner) {
+    if (Array.isArray(rpc.buttons)) {
+      for (const b of rpc.buttons) {
+        if (buttons.length >= 2) break;
+        const label = typeof b?.label === "string" ? b.label.trim() : "";
+        const url = sanitizeBtnUrl(b?.url);
+        if (!label || !url) continue;
+        buttons.push({ label, url });
+      }
+    } else if (rpc.activitySource === "custom") {
+      if (rpc.button1Enabled !== false && rpc.button1Url) {
+        const u1 = sanitizeBtnUrl(rpc.button1Url);
+        if (u1) buttons.push({ label: rpc.button1Label || "View Profile", url: u1 });
+      }
+      if (rpc.button2Enabled !== false && rpc.button2Url) {
+        const u2 = sanitizeBtnUrl(rpc.button2Url);
+        if (u2) buttons.push({ label: rpc.button2Label || "Get PixelsRPC", url: u2 });
+      }
     }
   }
 
@@ -325,7 +337,7 @@ export function DiscordRpcCard({
                 </div>
               )}
 
-              {el.type === "artworkLarge" && (
+              {el.type === "artworkLarge" && rpc.largeImage && (
                 <div
                   style={{
                     borderRadius: `${el.style?.borderRadius || 14}px`,
@@ -335,22 +347,18 @@ export function DiscordRpcCard({
                   }}
                   className="w-full h-full bg-neutral-900 overflow-hidden flex items-center justify-center font-bold text-xs text-white"
                 >
-                  {rpc.largeImage ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={rpc.largeImage}
-                      alt={rpc.largeImageText || "Large Artwork"}
-                      className={`w-full h-full ${
-                        el.style?.imageFit === "contain" ? "object-contain" : "object-cover"
-                      }`}
-                    />
-                  ) : (
-                    <span>RPC</span>
-                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={rpc.largeImage}
+                    alt={rpc.largeImageText || "Large Artwork"}
+                    className={`w-full h-full ${
+                      el.style?.imageFit === "contain" ? "object-contain" : "object-cover"
+                    }`}
+                  />
                 </div>
               )}
 
-              {el.type === "artworkSmall" && (
+              {el.type === "artworkSmall" && effectiveSmallImage && (
                 <div
                   style={{
                     borderRadius: `${el.style?.borderRadius || 9999}px`,
@@ -359,16 +367,12 @@ export function DiscordRpcCard({
                   }}
                   className="w-full h-full bg-[#111111] overflow-hidden flex items-center justify-center shadow"
                 >
-                  {rpc.smallImage ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={rpc.smallImage}
-                      alt={rpc.smallImageText || "Small Artwork"}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-emerald-500 rounded-full" />
-                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={effectiveSmallImage}
+                    alt={rpc.smallImageText || "Small Artwork"}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               )}
 
@@ -406,44 +410,20 @@ export function DiscordRpcCard({
                 </div>
               )}
 
-              {el.type === "actionButtons" && (
+              {el.type === "actionButtons" && buttons.length > 0 && (
                 <div className="w-full h-full flex flex-wrap gap-2 items-center">
-                  {buttons.length > 0 ? (
-                    buttons.map((btn, idx) =>
-                      btn.url ? (
-                        <a
-                          key={idx}
-                          href={btn.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] text-neutral-300 hover:text-white transition-colors flex items-center gap-1 font-mono"
-                      >
-                        <span className="truncate">{btn.label}</span>
-                        <ExternalLink size={9} className="opacity-60 shrink-0" />
-                      </a>
-                      ) : (
-                        <span
-                          key={idx}
-                          className="px-2.5 py-1 rounded-lg bg-neutral-900/70 border border-neutral-800 text-[10px] text-neutral-400 flex items-center gap-1 font-mono"
-                        >
-                          <span className="truncate">{btn.label}</span>
-                        </span>
-                      )
-                    )
-                  ) : (
-                    isInteractiveEditor && (
-                      <>
-                        <div className="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-white font-mono flex items-center gap-1 shadow">
-                          <span>View Profile</span>
-                          <ExternalLink size={9} />
-                        </div>
-                        <div className="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-white font-mono flex items-center gap-1 shadow">
-                          <span>Get PixelsRPC</span>
-                          <ExternalLink size={9} />
-                        </div>
-                      </>
-                    )
-                  )}
+                  {buttons.map((btn, idx) => (
+                    <a
+                      key={idx}
+                      href={btn.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] text-neutral-300 hover:text-white transition-colors flex items-center gap-1 font-mono max-w-full"
+                    >
+                      <span className="truncate">{btn.label}</span>
+                      <ExternalLink size={9} className="opacity-60 shrink-0" />
+                    </a>
+                  ))}
                 </div>
               )}
             </div>
@@ -512,33 +492,29 @@ export function DiscordRpcCard({
             : "flex-row items-center gap-3"
         }`}
       >
-        {config.imageLayout !== "hidden" && (
+        {config.imageLayout !== "hidden" && rpc.largeImage && (
           <div className="relative shrink-0">
             <div
               title={rpc.largeImageText || rpc.appName || "Application"}
               className={`${imgSizeClass} rounded-xl bg-neutral-900 border border-neutral-700 flex items-center justify-center font-bold text-xs text-white shrink-0 overflow-hidden shadow-md`}
             >
-              {rpc.largeImage ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={rpc.largeImage}
-                  alt={rpc.largeImageText || "RPC Image"}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span>RPC</span>
-              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={rpc.largeImage}
+                alt={rpc.largeImageText || "RPC Image"}
+                className="w-full h-full object-cover"
+              />
             </div>
 
             {/* Small asset icon overlay badge */}
-            {rpc.smallImage && (
+            {effectiveSmallImage && (
               <div
                 title={rpc.smallImageText || undefined}
                 className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#111111] border border-neutral-700 overflow-hidden shadow-sm flex items-center justify-center"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={rpc.smallImage}
+                  src={effectiveSmallImage}
                   alt={rpc.smallImageText || "Icon"}
                   className="w-full h-full object-cover"
                 />
@@ -658,28 +634,19 @@ export function DiscordRpcCard({
 
       {/* Buttons */}
       {buttons.length > 0 && (
-        <div className="flex flex-wrap gap-2 pt-1 border-t border-neutral-800/60">
-          {buttons.map((btn, idx) =>
-            btn.url ? (
-              <a
-                key={idx}
-                href={btn.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] text-neutral-300 hover:text-white transition-colors flex items-center gap-1 font-mono"
-              >
-                <span>{btn.label}</span>
-                <ExternalLink size={9} className="opacity-60" />
-              </a>
-            ) : (
-              <span
-                key={idx}
-                className="px-2.5 py-1 rounded-lg bg-neutral-900/70 border border-neutral-800 text-[10px] text-neutral-400 flex items-center gap-1 font-mono"
-              >
-                <span>{btn.label}</span>
-              </span>
-            )
-          )}
+        <div className="flex flex-wrap gap-2 pt-1 border-t border-neutral-800/60 sm:justify-end">
+          {buttons.map((btn, idx) => (
+            <a
+              key={idx}
+              href={btn.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] text-neutral-300 hover:text-white transition-colors flex items-center gap-1 font-mono max-w-full"
+            >
+              <span className="truncate">{btn.label}</span>
+              <ExternalLink size={9} className="opacity-60 shrink-0" />
+            </a>
+          ))}
         </div>
       )}
     </div>
