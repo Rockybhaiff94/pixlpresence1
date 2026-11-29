@@ -18,6 +18,7 @@ import { AccountLayout } from "@/components/account/AccountLayout";
 import { Button } from "@/components/nothing/Button";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import posthog from "posthog-js";
 
 interface ConnectionsState {
   discord: { connected: boolean; id: string | null; displayName: string | null };
@@ -101,6 +102,10 @@ export default function AccountSettingsPage() {
       if (data?.preferences) {
         setSyncPrefs(data.preferences);
       }
+      posthog.capture("profile_sync_preference_updated", {
+        preference: key,
+        enabled: nextValue,
+      });
     } catch (err: unknown) {
       setSyncPrefs(syncPrefs);
       setMsg({
@@ -125,6 +130,7 @@ export default function AccountSettingsPage() {
       if (data?.preferences) {
         setSyncPrefs(data.preferences);
       }
+      posthog.capture("discord_profile_synced", { profile_updated: Boolean(data?.updated) });
       try {
         if (user?.id) {
           localStorage.removeItem(`pixel_profile_builder_draft_v2_${user.id}`);
@@ -166,6 +172,7 @@ export default function AccountSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to disconnect");
+      posthog.capture("authentication_provider_unlinked", { provider });
       setMsg({ text: data.message || `Disconnected ${provider} successfully.`, type: "success" });
       await fetchConnections();
       await refreshUser();
@@ -197,6 +204,7 @@ export default function AccountSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update password");
+      posthog.capture("password_updated");
       setMsg({ text: "Password updated successfully.", type: "success" });
       setCurrentPassword("");
       setNewPassword("");

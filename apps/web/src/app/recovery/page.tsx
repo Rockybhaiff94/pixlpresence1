@@ -7,6 +7,7 @@ import { Navbar } from "@/components/nothing/Navbar";
 import { Footer } from "@/components/nothing/Footer";
 import { Button } from "@/components/nothing/Button";
 import { apiFetch } from "@/lib/api";
+import posthog from "posthog-js";
 
 interface RecoveryOption {
   id: string;
@@ -56,6 +57,7 @@ export default function RecoveryPage() {
         body: JSON.stringify({ identifier: email }),
       });
       const data = await res.json();
+      posthog.capture("account_recovery_requested", { recovery_scenario: selectedId });
       setServerMessage(data.message || "Recovery instructions dispatched.");
       setSubmitted(true);
     } catch {
