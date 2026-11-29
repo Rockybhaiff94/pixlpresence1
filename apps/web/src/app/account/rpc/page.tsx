@@ -42,6 +42,7 @@ import {
   Tag,
 } from "lucide-react";
 import { AccountLayout } from "@/components/account/AccountLayout";
+import { ConnectedAccountsSection } from "@/components/account/ConnectedAccountsSection";
 import { Button } from "@/components/nothing/Button";
 import { apiFetch, getApiBaseUrl, getStoredToken, setStoredToken, getCachedUser } from "@/lib/api";
 import { io, Socket } from "socket.io-client";
@@ -3838,6 +3839,8 @@ export default function AccountRpcStudioPage() {
           }
         }}
       />
+      {/* Isolated Connected Accounts Management Section */}
+      <ConnectedAccountsSection />
     </AccountLayout>
   );
 }

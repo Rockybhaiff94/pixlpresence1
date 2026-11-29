@@ -39,6 +39,7 @@ model User {
   rpcDevices    RpcDeviceAuthorization[]
   uploadedAssets UploadedAsset[]
   profileHistory ProfileHistorySnapshot[]
+  connectedAccounts ConnectedAccount[]
 }
 
 model UserIdentity {
@@ -377,5 +378,29 @@ model ProfileHistorySnapshot {
   @@index([userId, createdAt])
   @@index([profileId, createdAt])
   @@index([expiresAt])
+}
+
+model ConnectedAccount {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  connectionType    String    @default("OAUTH") // "OAUTH" | "CUSTOM_URL"
+  providerAccountId String?
+  username          String
+  displayName       String?
+  profileUrl        String?
+  avatarUrl         String?
+  accessToken       String?
+  refreshToken      String?
+  tokenExpiresAt    DateTime?
+  scopes            String?
+  displayOnProfile  Boolean   @default(true)
+  metadataJson      String    @default("{}")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([userId, provider, providerAccountId])
+  @@index([userId])
 }
 

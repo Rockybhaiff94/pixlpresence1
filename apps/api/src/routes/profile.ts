@@ -10,6 +10,7 @@ import { getUserCapabilities, validateProfileCapabilities } from '../services/en
 import { getUserOwnedBadgeIds, validateBadgeOwnershipInDoc } from '../services/badgeInventory';
 import { parseDesignConfigObject } from '../services/profileSyncService';
 import { isTestAccountProfile } from '../services/testAccountFilter';
+import { sanitizeConnectedAccountForClient } from './connections';
 import { resolveDiscordAvatarUrl, resolveDiscordBannerUrl } from '../auth';
 import {
   createHistorySnapshotTx,
@@ -293,11 +294,17 @@ profileRouter.get('/u/:username', async (req: any, res) => {
       safeRpc = null;
     }
 
+    const publicConnectedAccounts = await prisma.connectedAccount.findMany({
+      where: { userId: user.id, displayOnProfile: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
     res.json({
       user: safeUser,
       profile: responseProfile,
       richPresence: safeRpc,
       livePresence,
+      connectedAccounts: publicConnectedAccounts.map(sanitizeConnectedAccountForClient),
       accountStatus: livePresence.accountStatus || livePresence.status || 'offline',
       isOwnerPreview: Boolean(isOwner && isPreviewMode),
     });
