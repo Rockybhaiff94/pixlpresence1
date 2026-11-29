@@ -8,6 +8,7 @@ import { Navbar } from "@/components/nothing/Navbar";
 import { Footer } from "@/components/nothing/Footer";
 import { Button } from "@/components/nothing/Button";
 import { useAuth } from "@/context/AuthContext";
+import posthog from "posthog-js";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -45,6 +46,7 @@ export default function LoginPage() {
         throw new Error(data.error || "Sign-in failed");
       }
       await login(data.token, data.user);
+      posthog.capture("login_completed", { authentication_method: "password" });
       router.push("/account");
     } catch (err: any) {
       setError(err.message || "Sign-in failed. Please check your credentials.");

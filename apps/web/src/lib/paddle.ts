@@ -1,6 +1,7 @@
 "use client";
 
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import posthog from "posthog-js";
 
 let paddlePromise: Promise<Paddle | undefined> | null = null;
 
@@ -32,6 +33,7 @@ export function getPaddle(options?: PaddleInitOptions): Promise<Paddle | undefin
       environment: environment === "sandbox" ? "sandbox" : "production",
       eventCallback: (event) => {
         if (event.name === "checkout.completed") {
+          posthog.capture("checkout_completed");
           console.log("[Paddle] Checkout completed successfully", event.data);
           // Refresh user context or redirect
           window.location.href = "/account?checkout=success";

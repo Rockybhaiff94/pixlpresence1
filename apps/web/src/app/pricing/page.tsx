@@ -10,6 +10,7 @@ import { FooterCta } from "@/components/nothing/FooterCta";
 import { Button } from "@/components/nothing/Button";
 import { useAuth } from "@/context/AuthContext";
 import { openPaddleCheckout } from "@/lib/paddle";
+import posthog from "posthog-js";
 
 interface FeatureRow {
   name: string;
@@ -118,6 +119,8 @@ export default function PricingPage() {
   const [filterCat, setFilterCat] = useState<string>("ALL");
 
   const handleCheckout = (type: "PREMIUM" | "BADGE") => {
+    posthog.capture("checkout_started", { product_type: type.toLowerCase() });
+
     if (type === "PREMIUM") {
       openPaddleCheckout({
         priceId: process.env.NEXT_PUBLIC_PADDLE_PRICE_PREMIUM || "pri_01m77937g210r680cc5ctrjt06",

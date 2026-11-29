@@ -15,6 +15,7 @@ import { EditorSidebar } from "./EditorSidebar";
 import { EditorCanvas } from "./EditorCanvas";
 import { EditorPropertiesPanel } from "./EditorPropertiesPanel";
 import { exportToPng, exportToSvg, exportToJson } from "./canvasExport";
+import posthog from "posthog-js";
 
 export const DesignEditor: React.FC = () => {
   const [title, setTitle] = useState("Discord Header Concept");
@@ -479,6 +480,7 @@ export const DesignEditor: React.FC = () => {
         pixelRatio: 2,
         filename: `${title.toLowerCase().replace(/\s+/g, "-")}.png`,
       });
+      posthog.capture("design_exported", { export_format: "png" });
       showToast("PNG downloaded (2× High Res)");
     } catch (err) {
       showToast("Export failed");
@@ -494,6 +496,7 @@ export const DesignEditor: React.FC = () => {
         elements,
         filename: `${title.toLowerCase().replace(/\s+/g, "-")}.svg`,
       });
+      posthog.capture("design_exported", { export_format: "svg" });
       showToast("SVG exported");
     } catch (err) {
       showToast("Export failed");
@@ -509,6 +512,7 @@ export const DesignEditor: React.FC = () => {
         elements,
         filename: `${title.toLowerCase().replace(/\s+/g, "-")}.json`,
       });
+      posthog.capture("design_exported", { export_format: "json" });
       showToast("Project JSON saved");
     } catch (err) {
       showToast("Export failed");

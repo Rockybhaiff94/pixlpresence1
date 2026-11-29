@@ -19,6 +19,7 @@ import {
 import { AccountLayout } from "@/components/account/AccountLayout";
 import { Button } from "@/components/nothing/Button";
 import { apiFetch } from "@/lib/api";
+import posthog from "posthog-js";
 import {
   PLATFORMS,
   PlatformDef,
@@ -121,6 +122,10 @@ export default function LinksPage() {
           }),
         });
         if (!res.ok) throw new Error("Failed to update link");
+        posthog.capture("profile_link_updated", {
+          platform: selectedPlatform.id,
+          visible: visibility,
+        });
       } else {
         // Add new link
         const res = await apiFetch("/api/profile/me/links", {
@@ -136,6 +141,10 @@ export default function LinksPage() {
           }),
         });
         if (!res.ok) throw new Error("Failed to save social link");
+        posthog.capture("profile_link_created", {
+          platform: selectedPlatform.id,
+          visible: visibility,
+        });
       }
 
       await fetchLinks();
@@ -155,6 +164,7 @@ export default function LinksPage() {
       });
       if (res.ok) {
         setLinks((prev) => prev.filter((l) => l.id !== id));
+        posthog.capture("profile_link_deleted");
       }
     } catch (err) {
       console.error("Failed to delete link:", err);

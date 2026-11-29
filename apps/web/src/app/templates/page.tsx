@@ -16,6 +16,7 @@ import {
 import { AccountLayout } from "@/components/account/AccountLayout";
 import { Button } from "@/components/nothing/Button";
 import { apiFetch } from "@/lib/api";
+import posthog from "posthog-js";
 
 interface TemplateItem {
   id: string;
@@ -57,6 +58,11 @@ export default function TemplatesPage() {
       setMsg(null);
       const res = await apiFetch(`/api/rpc/templates/${id}/apply`, { method: "POST" });
       if (!res.ok) throw new Error("Failed to apply template");
+      const template = templates.find((item) => item.id === id);
+      posthog.capture("rpc_template_applied", {
+        template_category: template?.category ?? "unknown",
+        template_source: template?.isGlobal ? "community" : "custom",
+      });
       setMsg({ text: "Presence template applied to active Discord session.", type: "success" });
     } catch (err: any) {
       setMsg({ text: err.message || "Failed to apply template", type: "error" });
@@ -71,6 +77,7 @@ export default function TemplatesPage() {
       const res = await apiFetch(`/api/rpc/templates/${id}`, { method: "DELETE" });
       if (res.ok) {
         setTemplates(templates.filter((t) => t.id !== id));
+        posthog.capture("rpc_template_deleted");
       }
     } catch {
       // Ignore

@@ -1,5 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { SeverityNumber } from "@opentelemetry/api-logs";
+import { after, NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import {
+  logPostHogServerEvent,
+  posthogLoggerProvider,
+} from "../../../../../instrumentation";
 
 // In-memory cache for Paddle live webhook IP list
 let cachedIps: string[] | null = null;
@@ -125,6 +130,9 @@ export async function POST(req: NextRequest) {
   const data = event.data;
 
   console.log(`[Paddle Webhook Received] Type: ${eventType}, ID: ${eventId}`);
+  logPostHogServerEvent("paddle_webhook_verified", {
+    event_type: typeof eventType === "string" ? eventType : "unknown",
+  });
 
   // Handle completed or paid transactions
   if (eventType === "transaction.completed" || eventType === "transaction.paid") {
@@ -181,11 +189,26 @@ export async function POST(req: NextRequest) {
             paddleCustomerId: data.customer_id,
           }),
         });
+        logPostHogServerEvent("paddle_fulfillment_requested", { item_type: itemType });
       } catch (fulfillErr) {
         console.error("[Paddle Webhook] Error contacting backend fulfillment:", fulfillErr);
+        logPostHogServerEvent(
+          "paddle_fulfillment_request_failed",
+          { item_type: itemType },
+          SeverityNumber.ERROR
+        );
       }
     }
   }
+
+  // Send purpose-written OTel records after the response without delaying Paddle's delivery contract.
+  after(async () => {
+    try {
+      await posthogLoggerProvider?.forceFlush();
+    } catch {
+      // Log delivery must not affect webhook handling.
+    }
+  });
 
   // Always return 200 within 5s per Paddle delivery contract
   return NextResponse.json({ received: true, eventId }, { status: 200 });
