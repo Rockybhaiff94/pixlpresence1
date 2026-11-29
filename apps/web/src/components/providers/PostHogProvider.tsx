@@ -5,6 +5,19 @@ import { usePathname, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
 import { PostHogProvider as PHProvider, usePostHog } from "posthog-js/react";
 
+const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
+const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
+
+if (typeof window !== "undefined" && POSTHOG_KEY && !(posthog as unknown as { __loaded?: boolean }).__loaded) {
+  posthog.init(POSTHOG_KEY, {
+    api_host: "/ingest",
+    ui_host: POSTHOG_HOST,
+    person_profiles: "identified_only",
+    capture_pageview: false,
+    capture_pageleave: true,
+  });
+}
+
 function PostHogPageViewInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -22,23 +35,7 @@ function PostHogPageViewInner() {
 }
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
-  const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  const host = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
-
-  useEffect(() => {
-    if (!key) return;
-    if (!(posthog as unknown as { __loaded?: boolean }).__loaded) {
-      posthog.init(key, {
-        api_host: "/ingest",
-        ui_host: host,
-        person_profiles: "identified_only",
-        capture_pageview: false,
-        capture_pageleave: true,
-      });
-    }
-  }, [key, host]);
-
-  if (!key) {
+  if (!POSTHOG_KEY) {
     return <>{children}</>;
   }
 
