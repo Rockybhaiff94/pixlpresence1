@@ -251,7 +251,17 @@ authRouter.get('/discord', (req, res, next) => {
   passport.authenticate('discord')(req, res, next);
 });
 
-authRouter.get('/discord/callback', (req, res, next) => {
+authRouter.get('/discord/callback', async (req, res, next) => {
+  const stateParam = typeof req.query.state === 'string' ? req.query.state : '';
+  if (stateParam) {
+    try {
+      const { verifyOAuthState, handleOAuthCallback } = await import('./routes/connections');
+      const verified = verifyOAuthState(stateParam);
+      if (verified && verified.provider === 'discord') {
+        return handleOAuthCallback(req, res, 'discord');
+      }
+    } catch {}
+  }
   passport.authenticate('discord', async (err: any, user: any, info: any) => {
     if (err) {
       console.error('[Discord OAuth Callback Failure]:', err);

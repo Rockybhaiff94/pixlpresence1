@@ -100,7 +100,7 @@ function signOAuthState(payload: { userId: string; provider: string; exp: number
   return `${encoded}.${sig}`;
 }
 
-function verifyOAuthState(
+export function verifyOAuthState(
   stateStr: string
 ): { userId: string; provider: string; exp: number; nonce: string } | null {
   if (!stateStr || !stateStr.includes('.')) return null;
@@ -218,6 +218,15 @@ connectionsRouter.get('/', requireAuth, async (req: any, res) => {
   }
 });
 
+function getProviderRedirectUri(req: any, providerId: string): string {
+  if (providerId === 'discord') {
+    const envDiscordCb = cleanEnv(process.env.DISCORD_CALLBACK_URL);
+    if (envDiscordCb) return envDiscordCb;
+    return `${getApiBaseUrl(req)}/auth/discord/callback`;
+  }
+  return `${getApiBaseUrl(req)}/api/connections/oauth/${providerId}/callback`;
+}
+
 // GET /api/connections/oauth/:provider — Start official OAuth authorization
 connectionsRouter.get('/oauth/:provider', requireAuth, async (req: any, res) => {
   const providerId = String(req.params.provider || '').toLowerCase();
@@ -237,7 +246,7 @@ connectionsRouter.get('/oauth/:provider', requireAuth, async (req: any, res) => 
     exp: Date.now() + 10 * 60 * 1000,
     nonce: crypto.randomBytes(12).toString('hex'),
   });
-  const redirectUri = `${getApiBaseUrl(req)}/api/connections/oauth/${provider.id}/callback`;
+  const redirectUri = getProviderRedirectUri(req, provider.id);
   const params = new URLSearchParams({
     client_id: provider.clientId,
     redirect_uri: redirectUri,
@@ -250,10 +259,9 @@ connectionsRouter.get('/oauth/:provider', requireAuth, async (req: any, res) => 
   res.redirect(`${provider.authorizeUrl}?${params.toString()}`);
 });
 
-// GET /api/connections/oauth/:provider/callback — Handle OAuth callback & persist real account
-connectionsRouter.get('/oauth/:provider/callback', async (req: any, res) => {
+export async function handleOAuthCallback(req: any, res: any, providerOverride?: string) {
   const frontendUrl = getFrontendUrl();
-  const providerId = String(req.params.provider || '').toLowerCase();
+  const providerId = String(providerOverride || req.params.provider || '').toLowerCase();
   const provider = getOAuthProviders()[providerId];
   if (!provider || !provider.clientId || !provider.clientSecret) {
     return res.redirect(`${frontendUrl}/links?connectionError=unsupported_provider`);
@@ -269,11 +277,11 @@ connectionsRouter.get('/oauth/:provider/callback', async (req: any, res) => {
   const stateStr = typeof req.query.state === 'string' ? req.query.state : '';
   const state = verifyOAuthState(stateStr);
   if (!code || !state || state.provider !== provider.id) {
-    return res.redirect(`${frontendUrl}/account/rpc?connectionError=invalid_state`);
+    return res.redirect(`${frontendUrl}/links?connectionError=invalid_state`);
   }
 
   try {
-    const redirectUri = `${getApiBaseUrl(req)}/api/connections/oauth/${provider.id}/callback`;
+    const redirectUri = getProviderRedirectUri(req, provider.id);
     const body = new URLSearchParams({
       client_id: provider.clientId,
       client_secret: provider.clientSecret,
@@ -291,12 +299,12 @@ connectionsRouter.get('/oauth/:provider/callback', async (req: any, res) => {
       body: body.toString(),
     });
     if (!tokenRes.ok) {
-      return res.redirect(`${frontendUrl}/account/rpc?connectionError=token_exchange_failed`);
+      return res.redirect(`${frontendUrl}/links?connectionError=token_exchange_failed`);
     }
     const tokenJson: any = await tokenRes.json();
     const accessToken = tokenJson.access_token;
     if (!accessToken) {
-      return res.redirect(`${frontendUrl}/account/rpc?connectionError=missing_access_token`);
+      return res.redirect(`${frontendUrl}/links?connectionError=missing_access_token`);
     }
 
     const userHeaders: Record<string, string> = {
@@ -312,7 +320,7 @@ connectionsRouter.get('/oauth/:provider/callback', async (req: any, res) => {
 
     const profileRes = await fetch(provider.userUrl, { headers: userHeaders });
     if (!profileRes.ok) {
-      return res.redirect(`${frontendUrl}/account/rpc?connectionError=profile_fetch_failed`);
+      return res.redirect(`${frontendUrl}/links?connectionError=profile_fetch_failed`);
     }
     const profileJson: any = await profileRes.json();
 
@@ -401,6 +409,11 @@ connectionsRouter.get('/oauth/:provider/callback', async (req: any, res) => {
     console.error(`[OAuth Connection Callback Error - ${provider.id}]:`, err);
     res.redirect(`${frontendUrl}/links?connectionError=server_error`);
   }
+}
+
+// GET /api/connections/oauth/:provider/callback — Handle OAuth callback & persist real account
+connectionsRouter.get('/oauth/:provider/callback', (req: any, res: any) => {
+  return handleOAuthCallback(req, res);
 });
 
 // POST /api/connections/custom — Add a manual Custom URL connection (clearly separated from OAuth)
