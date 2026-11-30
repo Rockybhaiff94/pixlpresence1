@@ -25,6 +25,7 @@ import {
   X,
   Check,
   Copy,
+  Package,
   Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -79,7 +80,7 @@ export const AccountSidebar: React.FC<AccountSidebarProps> = ({ user }) => {
     { label: "Customize", href: "/customize", icon: Palette },
     { label: "Links", href: "/links", icon: LinkIcon },
     { label: "Premium", href: "/premium", icon: Crown },
-    { label: "Image Host", href: "/image-host", icon: ImageIcon },
+    { label: "Inventory", href: "/inventory", icon: Package },
     { label: "Templates", href: "/templates", icon: LayoutTemplate },
     { label: "Discord RPC", href: "/account/rpc", icon: Gamepad2 },
   ];

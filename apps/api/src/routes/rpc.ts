@@ -1334,24 +1334,62 @@ rpcRouter.post('/upload', requireAuth, uploadRateLimiter, parseUploadMultipart, 
  */
 rpcRouter.get('/assets', requireAuth, async (req: any, res) => {
   try {
+    const paginated = req.query.paginated === '1' || req.query.paginated === 'true';
+    const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit || '50'), 10) || 50));
+
+    const selectFields = {
+      id: true,
+      originalUrl: true,
+      processedUrl: true,
+      fileName: true,
+      fileSize: true,
+      mimeType: true,
+      width: true,
+      height: true,
+      isAnimated: true,
+      targetSlot: true,
+      createdAt: true,
+      updatedAt: true,
+    };
+
+    res.set('Cache-Control', 'no-store');
+
+    if (paginated) {
+      const [assets, totalCount, sizeAgg] = await Promise.all([
+        prisma.uploadedAsset.findMany({
+          where: { userId: req.user.id },
+          orderBy: { createdAt: 'desc' },
+          skip: (page - 1) * limit,
+          take: limit,
+          select: selectFields,
+        }),
+        prisma.uploadedAsset.count({ where: { userId: req.user.id } }),
+        prisma.uploadedAsset.aggregate({
+          where: { userId: req.user.id },
+          _sum: { fileSize: true },
+        }),
+      ]);
+
+      return res.json({
+        items: assets.map((a) => ({
+          ...a,
+          url: a.processedUrl || a.originalUrl,
+        })),
+        totalCount,
+        totalBytes: sizeAgg._sum.fileSize || 0,
+        quotaLimit: 50,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+      });
+    }
+
     const assets = await prisma.uploadedAsset.findMany({
       where: { userId: req.user.id },
       orderBy: { createdAt: 'desc' },
       take: 50,
-      select: {
-        id: true,
-        originalUrl: true,
-        processedUrl: true,
-        fileName: true,
-        fileSize: true,
-        mimeType: true,
-        width: true,
-        height: true,
-        isAnimated: true,
-        targetSlot: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: selectFields,
     });
     res.json(
       assets.map((a) => ({
@@ -1369,6 +1407,32 @@ rpcRouter.get('/assets', requireAuth, async (req: any, res) => {
 });
 
 /**
+ * POST /api/rpc/assets/external
+ * Registers a validated external image URL in UploadedAsset so it persists in My Uploads.
+ */
+rpcRouter.post('/assets/external', requireAuth, async (req: any, res) => {
+  try {
+    const { url, fileName } = req.body || {};
+    if (!url || typeof url !== 'string') {
+      return res.status(400).json({ error: 'A valid image URL is required.' });
+    }
+    const asset = await ImageAssetService.registerExternalAsset(req.user.id, url, fileName);
+    res.json({
+      success: true,
+      asset: {
+        ...asset,
+        url: asset.processedUrl || asset.originalUrl,
+      },
+    });
+  } catch (err: any) {
+    const isKnown = err instanceof UploadServiceError;
+    res.status(isKnown ? err.statusCode : 400).json({
+      error: err?.message || 'Failed to register external URL.',
+    });
+  }
+});
+
+/**
  * DELETE /api/rpc/assets/:id
  * Removes an uploaded asset from both storage and database.
  */
@@ -1378,6 +1442,9 @@ rpcRouter.delete('/assets/:id', requireAuth, async (req: any, res) => {
     if (!result.deleted) {
       if (result.code === 'in_use') {
         return res.status(409).json({ error: result.reason });
+      }
+      if (result.code === 'storage_error') {
+        return res.status(502).json({ error: result.reason || 'Storage deletion failed.' });
       }
       return res.status(404).json({ error: 'Asset not found or unauthorized' });
     }
@@ -1545,6 +1612,23 @@ rpcRouter.post('/templates/:id/apply', requireAuth, async (req: any, res) => {
     }
 
     const configData = JSON.parse(template.config);
+
+    // Record global template acquisition in user's Inventory
+    if (template.isGlobal) {
+      try {
+        const { acquireInventoryItem } = await import('../services/inventoryService');
+        await acquireInventoryItem({
+          userId: req.user.id,
+          sourceKey: `template:${template.id}`,
+          name: template.name,
+          assetType: 'template',
+          acquisitionType: configData?.isPremiumRequired ? 'PURCHASED' : 'FREE',
+          templateId: template.id,
+          creatorName: 'Pixel.gg',
+          metadata: { category: template.category },
+        });
+      } catch {}
+    }
 
     // Website V2 visual container templates NEVER overwrite the user's real Discord RichPresence DB row
     if (configData?.templateType === 'rpc-embed-v2') {

@@ -94,6 +94,21 @@ platformRouter.post('/fulfill-order', async (req, res) => {
       data: updates,
     });
 
+    try {
+      const { acquireInventoryItem } = await import('../services/inventoryService');
+      if (itemType === 'CUSTOM_BADGE' || itemType === 'STORE_ASSET') {
+        await acquireInventoryItem({
+          userId: user.id,
+          sourceKey: `purchase:${paddleTransactionId || itemType}`,
+          name: itemType === 'CUSTOM_BADGE' ? 'Custom Badge Entitlement' : 'Purchased Store Asset',
+          assetType: itemType === 'CUSTOM_BADGE' ? 'badge' : 'asset',
+          acquisitionType: 'PURCHASED',
+          transactionId: paddleTransactionId || null,
+          creatorName: 'Pixel.gg',
+        });
+      }
+    } catch {}
+
     console.log(`[Paddle Fulfill Success] User ${user.id} updated with ${itemType} (Txn: ${paddleTransactionId || 'N/A'})`);
     return res.json({ success: true, userId: user.id, updates });
   } catch (err: any) {

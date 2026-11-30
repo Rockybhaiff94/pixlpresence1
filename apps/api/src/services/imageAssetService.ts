@@ -939,7 +939,7 @@ export class ImageAssetService {
   public static async deleteAsset(
     assetId: string,
     userId: string
-  ): Promise<{ deleted: boolean; reason?: string; code?: 'not_found' | 'in_use' }> {
+  ): Promise<{ deleted: boolean; reason?: string; code?: 'not_found' | 'in_use' | 'storage_error' }> {
     const asset = await prisma.uploadedAsset.findUnique({
       where: { id: assetId },
     });
@@ -964,8 +964,22 @@ export class ImageAssetService {
     }
 
     const storage = getStorageProvider();
-    if ((asset as any).storageKey) {
-      await storage.delete((asset as any).storageKey);
+    let effectiveStorageKey: string | null = (asset as any).storageKey || null;
+    if (!effectiveStorageKey && asset.targetSlot !== 'image_host_external' && asset.originalUrl) {
+      const match = asset.originalUrl.match(/\/uploads\/rpc\/([^/?#]+)/);
+      if (match?.[1]) effectiveStorageKey = match[1];
+    }
+
+    if (effectiveStorageKey) {
+      try {
+        await storage.delete(effectiveStorageKey);
+      } catch (storageErr: any) {
+        return {
+          deleted: false,
+          code: 'storage_error',
+          reason: storageErr?.message || 'Failed to delete asset from storage provider.',
+        };
+      }
     }
 
     await prisma.uploadedAsset.delete({
@@ -973,6 +987,44 @@ export class ImageAssetService {
     });
 
     return { deleted: true };
+  }
+
+  /**
+   * Registers a validated external image URL in UploadedAsset so it persists in My Uploads.
+   */
+  public static async registerExternalAsset(
+    userId: string,
+    inputUrl: string,
+    customName?: string
+  ) {
+    const cleanUrl = (inputUrl || '').trim();
+    const safety = await this.validateExternalImageUrl(cleanUrl);
+    if (!safety.safe) {
+      throw new UploadServiceError(safety.error || 'Invalid external image URL.', 400, 'validation');
+    }
+
+    const urlPathName = cleanUrl.split('/').pop()?.split('?')[0] || 'external-media-asset.png';
+    const fileName = (customName || urlPathName).trim().slice(0, 120) || 'external-media-asset.png';
+
+    const existing = await prisma.uploadedAsset.findFirst({
+      where: { userId, originalUrl: cleanUrl, targetSlot: 'image_host_external' },
+    });
+    if (existing) {
+      return existing;
+    }
+
+    return prisma.uploadedAsset.create({
+      data: {
+        userId,
+        originalUrl: cleanUrl,
+        processedUrl: cleanUrl,
+        fileName,
+        fileSize: 0,
+        mimeType: 'image/external',
+        isAnimated: cleanUrl.toLowerCase().includes('.gif'),
+        targetSlot: 'image_host_external',
+      },
+    });
   }
 
   /**

@@ -64,7 +64,10 @@ export class S3StorageProvider implements IStorageProvider {
       });
       await this.client.send(command);
     } catch (err: any) {
-      console.warn(`[S3StorageProvider] Failed to delete object "${storageKey}":`, err.message);
+      const code = err?.name || err?.Code || '';
+      if (code === 'NoSuchKey' || code === 'NotFound') return;
+      console.error(`[S3StorageProvider] Failed to delete object "${storageKey}":`, err?.message || err);
+      throw err;
     }
   }
 

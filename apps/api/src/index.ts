@@ -34,6 +34,7 @@ import { accountRouter } from './routes/account';
 import { leaderboardRouter } from './routes/leaderboard';
 import { platformRouter } from './routes/platform';
 import { connectionsRouter } from './routes/connections';
+import { inventoryRouter } from './routes/inventory';
 
 import { Server } from 'socket.io';
 import http from 'http';
@@ -363,6 +364,7 @@ app.use('/api/account', accountRouter);
 app.use('/api/leaderboard', leaderboardRouter);
 app.use('/api/platform', platformRouter);
 app.use('/api/connections', connectionsRouter);
+app.use('/api/inventory', inventoryRouter);
 
 app.get('/', (req: express.Request, res: express.Response) => {
   res.json({ message: 'Discord RPC Platform API is running.' });

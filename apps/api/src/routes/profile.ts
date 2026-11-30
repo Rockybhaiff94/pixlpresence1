@@ -1080,6 +1080,19 @@ profileRouter.patch('/me', requireAuth, async (req: any, res) => {
 
     await recordSyncEvent('profile.updated', req.user.id, data, profile.profileVersion);
 
+    if (historySnapshot) {
+      try {
+        const { recordInventoryHistory } = await import('../services/inventoryService');
+        await recordInventoryHistory({
+          userId: req.user.id,
+          actionType: 'PROFILE_SAVED',
+          presetName: `Profile v${profile.profileVersion}`,
+          summary: `Saved profile configuration (v${profile.profileVersion})`,
+          snapshotJson: profile.designConfig || undefined,
+        });
+      } catch {}
+    }
+
     // Notify active public profile viewers via existing Socket.IO room when published
     const isPublished = parsedIncomingCfg ? parsedIncomingCfg.isPublished !== false : true;
     if (isPublished && req.user.username) {

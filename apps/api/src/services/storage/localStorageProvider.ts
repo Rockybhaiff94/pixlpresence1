@@ -47,15 +47,15 @@ export class LocalStorageProvider implements IStorageProvider {
   }
 
   public async delete(storageKey: string): Promise<void> {
+    const cleanKey = storageKey.replace(/^\/+/, '');
+    const filename = path.basename(cleanKey);
+    const filePath = path.join(this.baseDir, filename);
     try {
-      const cleanKey = storageKey.replace(/^\/+/, '');
-      const filename = path.basename(cleanKey);
-      const filePath = path.join(this.baseDir, filename);
-      if (fs.existsSync(filePath)) {
-        await fs.promises.unlink(filePath);
-      }
+      await fs.promises.unlink(filePath);
     } catch (err: any) {
-      console.warn(`[LocalStorageProvider] Could not delete local file for "${storageKey}":`, err.message);
+      if (err?.code === 'ENOENT') return;
+      console.error(`[LocalStorageProvider] Failed to delete local file for "${storageKey}":`, err?.message || err);
+      throw err;
     }
   }
 

@@ -41,6 +41,9 @@ model User {
   profileHistory ProfileHistorySnapshot[]
   connectedAccounts ConnectedAccount[]
   donations      Donation[]
+  inventoryItems InventoryItem[]
+  profilePresets ProfilePreset[]
+  inventoryHistory InventoryHistoryEvent[]
 }
 
 model UserIdentity {
@@ -418,5 +421,57 @@ model ConnectedAccount {
 
   @@unique([userId, provider, providerAccountId])
   @@index([userId])
+}
+
+model InventoryItem {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceKey       String
+  name            String
+  assetType       String   // "template" | "badge" | "icon" | "decoration" | "gif" | "asset"
+  previewUrl      String?
+  assetUrl        String?
+  creatorName     String?
+  acquisitionType String   @default("FREE") // "PURCHASED" | "FREE"
+  transactionId   String?
+  templateId      String?
+  uploadedAssetId String?
+  metadataJson    String   @default("{}")
+  acquiredAt      DateTime @default(now())
+
+  @@unique([userId, sourceKey])
+  @@index([userId, acquiredAt])
+  @@index([userId, acquisitionType])
+}
+
+model ProfilePreset {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  previewUrl   String?
+  designConfig String
+  bio          String?
+  theme        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model InventoryHistoryEvent {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actionType   String
+  presetId     String?
+  presetName   String?
+  summary      String?
+  snapshotJson String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
