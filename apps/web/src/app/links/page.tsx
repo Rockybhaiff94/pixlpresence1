@@ -14,11 +14,13 @@ import {
   Check,
   Eye,
   EyeOff,
+  Radio,
+  ShieldCheck,
   X as CloseIcon,
 } from "lucide-react";
 import { AccountLayout } from "@/components/account/AccountLayout";
 import { Button } from "@/components/nothing/Button";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiBaseUrl, getStoredToken } from "@/lib/api";
 import posthog from "posthog-js";
 import {
   PLATFORMS,
@@ -37,8 +39,36 @@ interface SocialLink {
   order: number;
 }
 
+interface ConnectedAccountItem {
+  id: string;
+  provider: string;
+  connectionType: "OAUTH" | "CUSTOM_URL";
+  providerAccountId: string | null;
+  username: string;
+  displayName: string | null;
+  profileUrl: string | null;
+  avatarUrl: string | null;
+  displayOnProfile: boolean;
+  supportsPresenceSharing?: boolean;
+  sharePresence?: boolean;
+  metadata?: {
+    customPlatformName?: string;
+  };
+}
+
+interface OAuthProviderStatus {
+  id: string;
+  name: string;
+  oauthAvailable: boolean;
+}
+
 export default function LinksPage() {
   const [links, setLinks] = useState<SocialLink[]>([]);
+  const [connectedAccounts, setConnectedAccounts] = useState<ConnectedAccountItem[]>([]);
+  const [oauthProviders, setOauthProviders] = useState<OAuthProviderStatus[]>([]);
+  const [busyConnectionId, setBusyConnectionId] = useState<string | null>(null);
+  const [connBanner, setConnBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [modalMode, setModalMode] = useState<"oauth" | "manual">("manual");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingLink, setEditingLink] = useState<SocialLink | null>(null);
@@ -54,10 +84,18 @@ export default function LinksPage() {
   const fetchLinks = async () => {
     try {
       setLoading(true);
-      const res = await apiFetch("/api/profile/me");
-      if (res.ok) {
-        const data = await res.json();
+      const [profileRes, connRes] = await Promise.all([
+        apiFetch("/api/profile/me", { cache: "no-store" }),
+        apiFetch("/api/connections", { cache: "no-store" }),
+      ]);
+      if (profileRes.ok) {
+        const data = await profileRes.json();
         setLinks(data.links || []);
+      }
+      if (connRes.ok) {
+        const cData = await connRes.json();
+        setConnectedAccounts(Array.isArray(cData.accounts) ? cData.accounts : []);
+        setOauthProviders(Array.isArray(cData.providers) ? cData.providers : []);
       }
     } catch {
       // Ignore
@@ -68,7 +106,82 @@ export default function LinksPage() {
 
   useEffect(() => {
     fetchLinks();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const connected = params.get("connected");
+      const connErr = params.get("connectionError");
+      if (connected) {
+        setConnBanner({ type: "success", text: `Successfully connected ${connected} account.` });
+      } else if (connErr) {
+        setConnBanner({ type: "error", text: `Account authorization failed: ${connErr}` });
+      }
+    }
   }, []);
+
+  const handleStartOAuth = (providerId: string) => {
+    const token = getStoredToken();
+    const base = getApiBaseUrl();
+    const url = token
+      ? `${base}/api/connections/oauth/${encodeURIComponent(providerId)}?token=${encodeURIComponent(token)}`
+      : `${base}/api/connections/oauth/${encodeURIComponent(providerId)}`;
+    window.location.href = url;
+  };
+
+  const handleToggleConnectionVisibility = async (acc: ConnectedAccountItem) => {
+    if (busyConnectionId) return;
+    setBusyConnectionId(acc.id);
+    try {
+      const res = await apiFetch(`/api/connections/${encodeURIComponent(acc.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayOnProfile: !acc.displayOnProfile }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.account) {
+          setConnectedAccounts((prev) => prev.map((a) => (a.id === acc.id ? data.account : a)));
+        }
+      }
+    } finally {
+      setBusyConnectionId(null);
+    }
+  };
+
+  const handleToggleSharePresence = async (acc: ConnectedAccountItem) => {
+    if (busyConnectionId || !acc.supportsPresenceSharing) return;
+    setBusyConnectionId(acc.id);
+    try {
+      const res = await apiFetch(`/api/connections/${encodeURIComponent(acc.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sharePresence: !(acc.sharePresence !== false) }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.account) {
+          setConnectedAccounts((prev) => prev.map((a) => (a.id === acc.id ? data.account : a)));
+        }
+      }
+    } finally {
+      setBusyConnectionId(null);
+    }
+  };
+
+  const handleDisconnectAccount = async (acc: ConnectedAccountItem) => {
+    if (busyConnectionId) return;
+    setBusyConnectionId(acc.id);
+    try {
+      const res = await apiFetch(`/api/connections/${encodeURIComponent(acc.id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setConnectedAccounts((prev) => prev.filter((a) => a.id !== acc.id));
+        setConnBanner({ type: "success", text: `Disconnected ${acc.provider} account.` });
+      }
+    } finally {
+      setBusyConnectionId(null);
+    }
+  };
 
   const openPlatformModal = (platform: PlatformDef) => {
     setEditingLink(null);
@@ -77,6 +190,8 @@ export default function LinksPage() {
     setCustomLabel(platform.name);
     setVisibility(true);
     setError("");
+    const oauthInfo = oauthProviders.find((p) => p.id === platform.id);
+    setModalMode(oauthInfo?.oauthAvailable ? "oauth" : "manual");
     setModalOpen(true);
   };
 
@@ -188,9 +303,12 @@ export default function LinksPage() {
         {/* Official Simple Icons Platform Grid */}
         <div className="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-12 gap-2 sm:gap-2.5 pt-1">
           {PLATFORMS.filter((p) => p.id !== "globe").map((platform) => {
-            const isLinked = links.some(
-              (l) => l.icon?.toLowerCase() === platform.id
+            const isOAuthConnected = connectedAccounts.some(
+              (a) => a.provider.toLowerCase() === platform.id
             );
+            const isLinked =
+              isOAuthConnected ||
+              links.some((l) => l.icon?.toLowerCase() === platform.id);
             return (
               <button
                 key={platform.id}
@@ -237,6 +355,27 @@ export default function LinksPage() {
         </button>
       </div>
 
+      {/* Connection Status Banner */}
+      {connBanner && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-2 font-mono ${
+            connBanner.type === "success"
+              ? "bg-emerald-950/40 border-emerald-800/60 text-emerald-200"
+              : "bg-red-950/40 border-red-800/60 text-red-200"
+          }`}
+          data-testid="links-connection-banner"
+        >
+          <span>{connBanner.text}</span>
+          <button
+            type="button"
+            onClick={() => setConnBanner(null)}
+            className="text-neutral-400 hover:text-white cursor-pointer"
+          >
+            <CloseIcon size={14} />
+          </button>
+        </div>
+      )}
+
       {/* Configured Social Links Section */}
       <div className="p-6 sm:p-8 rounded-2xl bg-[#0e0e10] border border-[#222225] space-y-6">
         <div className="flex items-center justify-between pb-4 border-b border-[#1c1c1f]">
@@ -247,7 +386,7 @@ export default function LinksPage() {
             <h3 className="text-base font-bold text-white">CONFIGURED SOCIAL LINKS</h3>
           </div>
           <span className="text-xs px-2.5 py-1 rounded-full bg-[#18181b] border border-[#2a2a2f] text-neutral-300 font-mono">
-            {links.length} Connected
+            {connectedAccounts.length + links.length} Connected
           </span>
         </div>
 
@@ -256,7 +395,7 @@ export default function LinksPage() {
             <RefreshCw size={20} className="animate-spin text-white" />
             <p className="text-xs font-mono">Loading connected profiles...</p>
           </div>
-        ) : links.length === 0 ? (
+        ) : connectedAccounts.length === 0 && links.length === 0 ? (
           <div className="py-12 text-center space-y-3 font-mono">
             <div className="w-12 h-12 rounded-2xl bg-[#151517] border border-[#242428] flex items-center justify-center mx-auto text-neutral-500">
               <Link2 size={22} />
@@ -264,12 +403,129 @@ export default function LinksPage() {
             <div className="space-y-1">
               <p className="text-sm font-semibold text-white">No social links configured</p>
               <p className="text-xs text-neutral-500 max-w-sm mx-auto font-sans">
-                Select any platform from the grid above to add your first profile or custom destination link.
+                Select any platform from the grid above to connect an account or add a custom destination link.
               </p>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
+            {/* Connected OAuth / Integrated Accounts */}
+            {connectedAccounts.map((acc) => {
+              const matchedPlatform = PLATFORMS.find(
+                (p) => p.id === acc.provider?.toLowerCase()
+              );
+              const platformLabel =
+                acc.metadata?.customPlatformName ||
+                matchedPlatform?.name ||
+                acc.provider;
+              const isBusy = busyConnectionId === acc.id;
+
+              return (
+                <div
+                  key={acc.id}
+                  data-testid={`connected-account-${acc.provider}`}
+                  className="p-4 rounded-xl bg-[#141416] border border-[#222225] hover:border-[#333338] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#1c1c20] border border-[#2b2b30] flex items-center justify-center shrink-0 p-2.5">
+                      <PlatformIcon
+                        id={acc.provider || "globe"}
+                        className="w-5 h-5"
+                        color={matchedPlatform?.brandColor || "#FFFFFF"}
+                      />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-white truncate font-sans">
+                          {platformLabel}
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono flex items-center gap-1">
+                          <ShieldCheck size={10} />
+                          <span>{acc.connectionType === "OAUTH" ? "Connected" : "Linked"}</span>
+                        </span>
+                        {!acc.displayOnProfile && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 font-mono">
+                            Hidden
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-neutral-300 truncate font-mono">
+                        {acc.displayName ? `${acc.displayName} (@${acc.username})` : `@${acc.username}`}
+                      </div>
+                      {acc.profileUrl && (
+                        <a
+                          href={acc.profileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-neutral-500 hover:text-white truncate block max-w-md font-mono"
+                        >
+                          {acc.profileUrl}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Three Independent Controls: Visibility, Share Presence (when supported), Disconnect (X) */}
+                  <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleConnectionVisibility(acc)}
+                      data-testid={`connection-visibility-toggle-${acc.provider}`}
+                      title={
+                        acc.displayOnProfile
+                          ? "Visible on public profile (click to hide)"
+                          : "Hidden from public profile (click to show)"
+                      }
+                      className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-mono flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                        acc.displayOnProfile
+                          ? "bg-[#1a1a20] border-white/25 text-white"
+                          : "bg-[#121215] border-[#26262c] text-neutral-500 hover:text-neutral-300"
+                      }`}
+                    >
+                      {acc.displayOnProfile ? <Eye size={13} /> : <EyeOff size={13} />}
+                      <span>{acc.displayOnProfile ? "Visible" : "Hidden"}</span>
+                    </button>
+
+                    {acc.supportsPresenceSharing && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleToggleSharePresence(acc)}
+                        data-testid={`connection-presence-toggle-${acc.provider}`}
+                        title={
+                          acc.sharePresence !== false
+                            ? "Sharing live presence (click to disable)"
+                            : "Presence sharing disabled (click to enable)"
+                        }
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-mono flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                          acc.sharePresence !== false
+                            ? "bg-purple-600/20 border-purple-500/40 text-purple-200"
+                            : "bg-[#121215] border-[#26262c] text-neutral-500 hover:text-neutral-300"
+                        }`}
+                      >
+                        <Radio size={13} />
+                        <span>{acc.sharePresence !== false ? "Presence On" : "Presence Off"}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDisconnectAccount(acc)}
+                      data-testid={`connection-disconnect-${acc.provider}`}
+                      className="p-2 rounded-lg bg-[#1a1a1d] border border-[#2a2a2f] text-neutral-400 hover:text-red-400 hover:border-red-900/50 transition-colors cursor-pointer disabled:opacity-50"
+                      title={`Disconnect ${platformLabel}`}
+                      aria-label={`Disconnect ${platformLabel}`}
+                    >
+                      <CloseIcon size={14} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Manual Social Links */}
             {links.map((link) => {
               const matchedPlatform = PLATFORMS.find(
                 (p) => p.id === link.icon?.toLowerCase()
@@ -382,6 +638,35 @@ export default function LinksPage() {
               </div>
             )}
 
+            {!editingLink && modalMode === "oauth" ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-[#18181c] border border-[#2a2a30] space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <ShieldCheck size={14} className="text-emerald-400" />
+                    <span>Official {selectedPlatform.name} Authorization</span>
+                  </div>
+                  <p className="text-xs text-neutral-400">
+                    Connect your {selectedPlatform.name} account via OAuth to verify your profile and manage visibility and presence sharing from Links.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleStartOAuth(selectedPlatform.id)}
+                  data-testid={`connect-oauth-${selectedPlatform.id}`}
+                  className="w-full py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <span>Connect {selectedPlatform.name} Account</span>
+                  <ExternalLink size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalMode("manual")}
+                  className="w-full text-center text-[11px] text-neutral-400 hover:text-white cursor-pointer"
+                >
+                  Or add a manual {selectedPlatform.name} URL instead
+                </button>
+              </div>
+            ) : (
             <form onSubmit={handleSaveLink} className="space-y-4">
               {/* Input: Handle or URL */}
               <div className="space-y-1.5 font-mono">
@@ -471,6 +756,7 @@ export default function LinksPage() {
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}

@@ -1148,6 +1148,49 @@ class PresenceManager {
       updatedAt: now,
     });
 
+    const applyConnectedAccountPresenceFilter = async (resolved: any) => {
+      if (!resolved || !resolved.hasActivity || !resolved.activity) return resolved;
+      try {
+        const oauthAccounts = await prisma.connectedAccount.findMany({
+          where: { userId: user.id, connectionType: 'OAUTH' },
+          select: { provider: true, metadataJson: true },
+        });
+        const disabledProviders = new Set<string>();
+        for (const acc of oauthAccounts) {
+          try {
+            const meta = acc.metadataJson ? JSON.parse(acc.metadataJson) : {};
+            if (meta?.sharePresence === false) {
+              disabledProviders.add(String(acc.provider || '').toLowerCase());
+            }
+          } catch {}
+        }
+        if (disabledProviders.size === 0) return resolved;
+
+        const act = resolved.activity;
+        const appNameLower = String(act.appName || act.name || '').toLowerCase();
+        const isSpotifyAct =
+          (act.type === 2 || act.activityType === 'listening') &&
+          (appNameLower.includes('spotify') || Boolean(act.spotify));
+        const isTwitchAct =
+          (act.type === 1 || act.activityType === 'streaming') &&
+          (String(act.streamUrl || '').toLowerCase().includes('twitch.tv') || appNameLower.includes('twitch'));
+        const isDiscordGatewayAct = resolved.activitySource === 'discord';
+
+        if (
+          (isSpotifyAct && disabledProviders.has('spotify')) ||
+          (isTwitchAct && disabledProviders.has('twitch')) ||
+          (isDiscordGatewayAct && disabledProviders.has('discord'))
+        ) {
+          return {
+            ...resolved,
+            hasActivity: false,
+            activity: null,
+          };
+        }
+      } catch {}
+      return resolved;
+    };
+
     // Refresh Discord state if stale/missing and user has a Discord ID.
     // Do not let external Lanyard polling overwrite a recently active Vencord plugin ('client') snapshot or fresh accountStatus.
     const existingDiscord = this.discordPresenceByUsername.get(key);
@@ -1159,24 +1202,32 @@ class PresenceManager {
         ageMs < LIVE_CACHE_FRESH_MS ||
         (existingDiscord.source === 'client' && ageMs < CLIENT_AUTHORITY_WINDOW_MS)
       ) {
-        return this.composeResolvedPresence(user.username, user.id, user.discordId, existingDiscord.source, now);
+        return applyConnectedAccountPresenceFilter(
+          this.composeResolvedPresence(user.username, user.id, user.discordId, existingDiscord.source, now)
+        );
       }
     } else if (hasFreshAcct) {
-      return this.composeResolvedPresence(user.username, user.id, user.discordId, 'client', now);
+      return applyConnectedAccountPresenceFilter(
+        this.composeResolvedPresence(user.username, user.id, user.discordId, 'client', now)
+      );
     }
 
     if (user.discordId) {
       const lanyardPresence = await this.fetchLanyardPresence(user.discordId);
       if (lanyardPresence) {
-        return lanyardPresence;
+        return applyConnectedAccountPresenceFilter(lanyardPresence);
       }
     }
 
     if (existingDiscord && (now - existingDiscord.updatedAt < LIVE_CACHE_MAX_STALE_MS)) {
-      return this.composeResolvedPresence(user.username, user.id, user.discordId, existingDiscord.source, now);
+      return applyConnectedAccountPresenceFilter(
+        this.composeResolvedPresence(user.username, user.id, user.discordId, existingDiscord.source, now)
+      );
     }
 
-    return this.composeResolvedPresence(user.username, user.id, user.discordId, 'idle', now);
+    return applyConnectedAccountPresenceFilter(
+      this.composeResolvedPresence(user.username, user.id, user.discordId, 'idle', now)
+    );
   }
 }
 

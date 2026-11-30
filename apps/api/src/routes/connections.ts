@@ -155,6 +155,8 @@ const requireAuth = async (req: any, res: any, next: any) => {
   }
 };
 
+const PRESENCE_SUPPORTED_PROVIDERS = new Set(['discord', 'spotify', 'twitch']);
+
 export function sanitizeConnectedAccountForClient(acc: any) {
   let metadata: Record<string, any> = {};
   try {
@@ -162,6 +164,11 @@ export function sanitizeConnectedAccountForClient(acc: any) {
   } catch {
     metadata = {};
   }
+  const supportsPresenceSharing =
+    acc.connectionType === 'OAUTH' &&
+    PRESENCE_SUPPORTED_PROVIDERS.has(String(acc.provider || '').toLowerCase());
+  const sharePresence = supportsPresenceSharing ? metadata.sharePresence !== false : false;
+
   return {
     id: acc.id,
     provider: acc.provider,
@@ -172,6 +179,8 @@ export function sanitizeConnectedAccountForClient(acc: any) {
     profileUrl: acc.profileUrl || null,
     avatarUrl: acc.avatarUrl || null,
     displayOnProfile: Boolean(acc.displayOnProfile),
+    supportsPresenceSharing,
+    sharePresence,
     metadata,
     createdAt: acc.createdAt,
     updatedAt: acc.updatedAt,
@@ -247,12 +256,12 @@ connectionsRouter.get('/oauth/:provider/callback', async (req: any, res) => {
   const providerId = String(req.params.provider || '').toLowerCase();
   const provider = getOAuthProviders()[providerId];
   if (!provider || !provider.clientId || !provider.clientSecret) {
-    return res.redirect(`${frontendUrl}/account/rpc?connectionError=unsupported_provider`);
+    return res.redirect(`${frontendUrl}/links?connectionError=unsupported_provider`);
   }
 
   if (req.query.error) {
     return res.redirect(
-      `${frontendUrl}/account/rpc?connectionError=${encodeURIComponent(String(req.query.error))}`
+      `${frontendUrl}/links?connectionError=${encodeURIComponent(String(req.query.error))}`
     );
   }
 
@@ -387,10 +396,10 @@ connectionsRouter.get('/oauth/:provider/callback', async (req: any, res) => {
       },
     });
 
-    res.redirect(`${frontendUrl}/account/rpc?connected=${encodeURIComponent(provider.id)}`);
+    res.redirect(`${frontendUrl}/links?connected=${encodeURIComponent(provider.id)}`);
   } catch (err) {
     console.error(`[OAuth Connection Callback Error - ${provider.id}]:`, err);
-    res.redirect(`${frontendUrl}/account/rpc?connectionError=server_error`);
+    res.redirect(`${frontendUrl}/links?connectionError=server_error`);
   }
 });
 
@@ -453,6 +462,26 @@ connectionsRouter.patch('/:id', requireAuth, async (req: any, res) => {
     const updateData: any = {};
     if (typeof req.body?.displayOnProfile === 'boolean') {
       updateData.displayOnProfile = req.body.displayOnProfile;
+    }
+
+    const supportsPresenceSharing =
+      existing.connectionType === 'OAUTH' &&
+      PRESENCE_SUPPORTED_PROVIDERS.has(String(existing.provider || '').toLowerCase());
+    if (typeof req.body?.sharePresence === 'boolean' && supportsPresenceSharing) {
+      let existingMeta: Record<string, any> = {};
+      try {
+        existingMeta = existing.metadataJson ? JSON.parse(existing.metadataJson) : {};
+      } catch {
+        existingMeta = {};
+      }
+      updateData.metadataJson = JSON.stringify({
+        ...existingMeta,
+        sharePresence: req.body.sharePresence,
+      });
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.json({ account: sanitizeConnectedAccountForClient(existing) });
     }
 
     const updated = await prisma.connectedAccount.update({
