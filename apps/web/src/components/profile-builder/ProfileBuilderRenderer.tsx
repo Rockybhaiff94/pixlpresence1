@@ -27,6 +27,7 @@ import {
 import { PlatformIcon } from "@/components/links/PlatformIcons";
 import { resolvePlatformDef } from "@/components/studio/socialsEngine";
 import { formatBannerUrl } from "@/lib/api";
+import { AnimatedHeart } from "@/components/nothing/AnimatedHeart";
 import { UnifiedBadge } from "./UnifiedBadgeRenderer";
 import {
   createDefaultButtonBadgeConfig,
@@ -1486,13 +1487,11 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         const heartGap = node.style.gap ?? 8;
         const content = (
           <>
-            <Heart
+            <AnimatedHeart
+              liked={liked}
               size={heartIconSize}
-              className="shrink-0 transition-transform"
-              style={{
-                color: liked ? accent : "#e4e4e7",
-                fill: liked ? accent : "none",
-              }}
+              accentColor={accent}
+              unlikedColor="#e4e4e7"
             />
             {showCount && (
               <span className="font-semibold tracking-tight tabular-nums">
@@ -1517,13 +1516,13 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               )
             : undefined;
         const commonStyle: React.CSSProperties = {
-          backgroundColor: liked ? hexToRgbaSafe(accent, 0.2) : hexToRgbaSafe(bgColor, bgOpacity),
-          backgroundImage: liked ? undefined : heartGrad,
-          borderColor: liked ? hexToRgbaSafe(accent, 0.55) : node.style.borderColor || "#2a2a34",
+          backgroundColor: hexToRgbaSafe(bgColor, bgOpacity),
+          backgroundImage: heartGrad,
+          borderColor: node.style.borderColor || "#2a2a34",
           borderWidth: `${node.style.borderWidth ?? 1}px`,
           borderStyle: node.style.borderStyle || "solid",
           borderRadius: `${radius}px`,
-          color: liked ? "#fda4af" : node.config.color || "#f4f4f5",
+          color: node.config.color || "#f4f4f5",
           fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
           fontSize: `${node.config.fontSize ?? 12}px`,
           gap: `${heartGap}px`,

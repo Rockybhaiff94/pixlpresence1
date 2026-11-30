@@ -12,7 +12,8 @@ import { io } from "socket.io-client";
 import { getApiBaseUrl, apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatCompactViews } from "@/lib/numberFormat";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { AnimatedHeart } from "@/components/nothing/AnimatedHeart";
 import { ProfileDesignConfig, DEFAULT_DESIGN_CONFIG } from "@/types/studio";
 import { StudioProfilePreview } from "@/components/studio/StudioProfilePreview";
 import { computeBaseBackgroundStyle } from "@/components/studio/cssUtils";
@@ -116,7 +117,28 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
   const [hasLiked, setHasLiked] = useState<boolean>(false);
   const [isLiking, setIsLiking] = useState<boolean>(false);
   const [likeError, setLikeError] = useState<string | null>(null);
+  const likeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   const [liveViews, setLiveViews] = useState<number>(views);
+
+  const showLikeNotification = (message: string, durationMs = 2800) => {
+    setLikeError(message);
+    if (likeToastTimerRef.current) {
+      clearTimeout(likeToastTimerRef.current);
+    }
+    likeToastTimerRef.current = setTimeout(() => {
+      setLikeError(null);
+      likeToastTimerRef.current = null;
+    }, durationMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (likeToastTimerRef.current) {
+        clearTimeout(likeToastTimerRef.current);
+      }
+    };
+  }, []);
   const [liveViewerCount, setLiveViewerCount] = useState<number>(0);
 
   useEffect(() => {
@@ -157,8 +179,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
   const handleToggleLike = async () => {
     if (isLiking) return;
     if (isOwnerViewer) {
-      setLikeError("You cannot like your own profile.");
-      setTimeout(() => setLikeError(null), 2500);
+      showLikeNotification("You cannot like your own profile.", 2800);
       return;
     }
 
@@ -185,16 +206,15 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
         setLikes(prevLikes);
         const errData = await res.json().catch(() => null);
         if (res.status === 401) {
-          setLikeError("Sign in to like profiles.");
-          setTimeout(() => setLikeError(null), 3000);
+          showLikeNotification("Sign in to like profiles.", 3000);
         } else if (errData?.error) {
-          setLikeError(errData.error);
-          setTimeout(() => setLikeError(null), 3000);
+          showLikeNotification(errData.error, 3000);
         }
       }
     } catch (_) {
       setHasLiked(prevLiked);
       setLikes(prevLikes);
+      showLikeNotification("Unable to update like. Please try again.", 3000);
     } finally {
       setIsLiking(false);
     }
@@ -626,6 +646,26 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
         )}
       </AnimatePresence>
 
+      {/* Upper-Left Sliding Notification Popup (Zero Layout Shift) */}
+      <AnimatePresence>
+        {likeError && (
+          <motion.div
+            key={likeError}
+            role="status"
+            aria-live="polite"
+            data-testid="like-notification-popup"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -24 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -24 }}
+            transition={{ duration: 0.24, ease: "easeOut" }}
+            className="fixed top-16 left-4 z-50 pointer-events-none max-w-xs px-3.5 py-2 rounded-xl bg-black/80 border border-white/15 text-neutral-100 text-xs font-mono backdrop-blur-md shadow-xl flex items-center gap-2"
+          >
+            <Heart size={12} className="text-rose-500 shrink-0" />
+            <span>{likeError}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Main Profile Layout — Rendered via Profile Builder V2, Legacy Studio Engine, or Clean Blank Slate */}
       <div className="w-full min-h-screen flex-1 flex flex-col items-center justify-between relative z-10">
         {effectiveProfileBuilderDoc ? (
@@ -651,26 +691,17 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
                 onClick={handleToggleLike}
                 disabled={isLiking}
                 data-testid="public-header-like-btn"
-                className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md transition-all cursor-pointer shadow-sm text-[11px] font-mono ${
-                  hasLiked
-                    ? "bg-rose-500/20 border border-rose-500/40 text-rose-300 shadow-[0_0_15px_rgba(244,63,94,0.25)]"
-                    : "bg-black/35 hover:bg-black/55 border border-white/10 hover:border-white/25 text-white/85 hover:text-white"
-                }`}
+                className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md transition-colors cursor-pointer shadow-sm text-[11px] font-mono bg-black/35 hover:bg-black/55 border border-white/10 hover:border-white/25 text-white/85 hover:text-white"
                 title={hasLiked ? "Unlike profile" : "Like profile"}
               >
-                <Heart
+                <AnimatedHeart
+                  liked={hasLiked}
                   size={12}
-                  className={`transition-transform group-hover:scale-110 ${
-                    hasLiked ? "fill-rose-500 text-rose-500" : "text-white/75 group-hover:text-white"
-                  }`}
+                  unlikedColor="rgba(255,255,255,0.75)"
+                  className="group-hover:scale-110 transition-transform motion-reduce:transition-none"
                 />
                 <span className="font-semibold tracking-tight tabular-nums">{likes.toLocaleString()}</span>
               </button>
-              {likeError && (
-                <span className="px-2.5 py-1 rounded-full bg-black/75 border border-rose-500/40 text-rose-300 text-[10px] font-mono backdrop-blur-md">
-                  {likeError}
-                </span>
-              )}
             </div>
             <ProfileBuilderRenderer
               document={effectiveProfileBuilderDoc}
@@ -732,18 +763,14 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
                 <button
                   onClick={handleToggleLike}
                   disabled={isLiking}
-                  className={`group flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md transition-all cursor-pointer shadow-sm ${
-                    hasLiked
-                      ? "bg-rose-500/20 border border-rose-500/40 text-rose-300 shadow-[0_0_15px_rgba(244,63,94,0.25)]"
-                      : "bg-black/30 hover:bg-black/50 border border-white/10 hover:border-white/25 text-white/80 hover:text-white"
-                  }`}
+                  className="group flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md transition-colors cursor-pointer shadow-sm bg-black/30 hover:bg-black/50 border border-white/10 hover:border-white/25 text-white/80 hover:text-white"
                   title={hasLiked ? "Unlike profile" : "Like profile"}
                 >
-                  <Heart
+                  <AnimatedHeart
+                    liked={hasLiked}
                     size={12}
-                    className={`transition-transform group-hover:scale-110 ${
-                      hasLiked ? "fill-rose-500 text-rose-500" : "text-white/70 group-hover:text-white"
-                    }`}
+                    unlikedColor="rgba(255,255,255,0.7)"
+                    className="group-hover:scale-110 transition-transform motion-reduce:transition-none"
                   />
                   <span className="font-semibold tracking-tight">{likes.toLocaleString()}</span>
                 </button>
@@ -779,18 +806,14 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
               <button
                 onClick={handleToggleLike}
                 disabled={isLiking}
-                className={`group flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md transition-all cursor-pointer shadow-sm ${
-                  hasLiked
-                    ? "bg-rose-500/20 border border-rose-500/40 text-rose-300 shadow-[0_0_15px_rgba(244,63,94,0.25)]"
-                    : "bg-black/30 hover:bg-black/50 border border-white/10 hover:border-white/25 text-white/80 hover:text-white"
-                }`}
+                className="group flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md transition-colors cursor-pointer shadow-sm bg-black/30 hover:bg-black/50 border border-white/10 hover:border-white/25 text-white/80 hover:text-white"
                 title={hasLiked ? "Unlike profile" : "Like profile"}
               >
-                <Heart
+                <AnimatedHeart
+                  liked={hasLiked}
                   size={12}
-                  className={`transition-transform group-hover:scale-110 ${
-                    hasLiked ? "fill-rose-500 text-rose-500" : "text-white/70 group-hover:text-white"
-                  }`}
+                  unlikedColor="rgba(255,255,255,0.7)"
+                  className="group-hover:scale-110 transition-transform motion-reduce:transition-none"
                 />
                 <span className="font-semibold tracking-tight">{likes.toLocaleString()}</span>
               </button>
