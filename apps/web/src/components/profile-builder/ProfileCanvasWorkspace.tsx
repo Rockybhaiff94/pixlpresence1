@@ -940,8 +940,10 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
                   key={handle}
                   onClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => {
+                    e.preventDefault();
                     e.stopPropagation();
                     didMutateRef.current = false;
+                    setIsDragging(false);
                     setActiveHandle(handle);
                     setDragStart({ x: e.clientX, y: e.clientY });
                     setInitialNode({ ...node });

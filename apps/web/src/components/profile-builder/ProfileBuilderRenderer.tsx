@@ -623,6 +623,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
     }
 
     // LEAF COMPONENT RENDERERS
+    const renderLeafContent = (): React.ReactNode => {
     switch (node.type) {
       case "banner-image":
       case "image": {
@@ -1254,17 +1255,18 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
 
       case "social-group": {
         const items = (node.config.socialItems || []).filter((i) => i.visible);
-        const padX = node.style.paddingX ?? node.style.padding ?? 0;
-        const padY = node.style.paddingY ?? node.style.padding ?? 0;
+        const padL = node.style.paddingLeft ?? node.style.paddingX ?? node.style.padding ?? 0;
+        const padR = node.style.paddingRight ?? node.style.paddingX ?? node.style.padding ?? 0;
+        const padT = node.style.paddingTop ?? node.style.paddingY ?? node.style.padding ?? 0;
+        const padB = node.style.paddingBottom ?? node.style.paddingY ?? node.style.padding ?? 0;
         return (
           <div
-            className="w-full h-full flex items-center flex-wrap gap-2 overflow-visible select-none"
+            className="w-full h-full box-border flex items-center flex-wrap gap-2 overflow-visible select-none"
             style={{
-              paddingLeft: padX ? `${padX}px` : undefined,
-              paddingRight: padX ? `${padX}px` : undefined,
-              paddingTop: padY ? `${padY}px` : undefined,
-              paddingBottom: padY ? `${padY}px` : undefined,
-              justifyContent: padX > 0 ? "center" : undefined,
+              paddingLeft: padL ? `${padL}px` : undefined,
+              paddingRight: padR ? `${padR}px` : undefined,
+              paddingTop: padT ? `${padT}px` : undefined,
+              paddingBottom: padB ? `${padB}px` : undefined,
             }}
             data-testid={`social-group-${node.id}`}
           >
@@ -1415,8 +1417,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         const bgOpacity = node.style.backgroundOpacity ?? 0.85;
         const radius = node.style.borderRadius ?? 9999;
         const scale = node.config.contentScale ?? 1;
-        const padX = node.style.paddingX ?? node.style.padding ?? 12;
-        const padY = node.style.paddingY ?? node.style.padding ?? 0;
+        const padL = node.style.paddingLeft ?? node.style.paddingX ?? node.style.padding ?? 12;
+        const padR = node.style.paddingRight ?? node.style.paddingX ?? node.style.padding ?? 12;
+        const padT = node.style.paddingTop ?? node.style.paddingY ?? node.style.padding ?? 0;
+        const padB = node.style.paddingBottom ?? node.style.paddingY ?? node.style.padding ?? 0;
         const content = (
           <>
             <Heart
@@ -1458,10 +1462,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           borderRadius: `${radius}px`,
           color: liked ? "#fda4af" : "#f4f4f5",
           fontSize: `${node.config.fontSize ?? 12}px`,
-          paddingLeft: `${padX}px`,
-          paddingRight: `${padX}px`,
-          paddingTop: padY ? `${padY}px` : undefined,
-          paddingBottom: padY ? `${padY}px` : undefined,
+          paddingLeft: `${padL}px`,
+          paddingRight: `${padR}px`,
+          paddingTop: padT ? `${padT}px` : undefined,
+          paddingBottom: padB ? `${padB}px` : undefined,
         };
 
         if (!isInteractive && likeState?.onToggle) {
@@ -1517,8 +1521,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 bgOpacity
               )
             : undefined;
-        const claimPadX = node.style.paddingX ?? node.style.padding ?? 12;
-        const claimPadY = node.style.paddingY ?? node.style.padding ?? 0;
+        const claimPadL = node.style.paddingLeft ?? node.style.paddingX ?? node.style.padding ?? 12;
+        const claimPadR = node.style.paddingRight ?? node.style.paddingX ?? node.style.padding ?? 12;
+        const claimPadT = node.style.paddingTop ?? node.style.paddingY ?? node.style.padding ?? 0;
+        const claimPadB = node.style.paddingBottom ?? node.style.paddingY ?? node.style.padding ?? 0;
         const claimStyle: React.CSSProperties = {
           backgroundColor: hexToRgbaSafe(bgColor, bgOpacity),
           backgroundImage: claimGrad,
@@ -1527,10 +1533,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           borderStyle: node.style.borderStyle || "solid",
           borderRadius: `${radius}px`,
           fontSize: `${node.config.fontSize ?? 11}px`,
-          paddingLeft: `${claimPadX}px`,
-          paddingRight: `${claimPadX}px`,
-          paddingTop: claimPadY ? `${claimPadY}px` : undefined,
-          paddingBottom: claimPadY ? `${claimPadY}px` : undefined,
+          paddingLeft: `${claimPadL}px`,
+          paddingRight: `${claimPadR}px`,
+          paddingTop: claimPadT ? `${claimPadT}px` : undefined,
+          paddingBottom: claimPadB ? `${claimPadB}px` : undefined,
         };
 
         if (node.config.buttonBadgeConfig) {
@@ -1593,17 +1599,19 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
 
       case "profile-badge": {
         const unifiedConfig = normalizeProfileBadgeNodeConfig(node);
-        const padX = node.style.paddingX ?? 0;
-        const padY = node.style.paddingY ?? 0;
-        if (padX > 0 || padY > 0) {
+        const padL = node.style.paddingLeft ?? node.style.paddingX ?? 0;
+        const padR = node.style.paddingRight ?? node.style.paddingX ?? 0;
+        const padT = node.style.paddingTop ?? node.style.paddingY ?? 0;
+        const padB = node.style.paddingBottom ?? node.style.paddingY ?? 0;
+        if (padL > 0 || padR > 0 || padT > 0 || padB > 0) {
           return (
             <div
-              className="w-full h-full flex items-center justify-center overflow-visible"
+              className="w-full h-full box-border flex items-center justify-center overflow-visible"
               style={{
-                paddingLeft: `${padX}px`,
-                paddingRight: `${padX}px`,
-                paddingTop: `${padY}px`,
-                paddingBottom: `${padY}px`,
+                paddingLeft: `${padL}px`,
+                paddingRight: `${padR}px`,
+                paddingTop: `${padT}px`,
+                paddingBottom: `${padB}px`,
               }}
             >
               <UnifiedBadge
@@ -2256,6 +2264,40 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           </div>
         );
     }
+    };
+
+    const leafElement = renderLeafContent();
+    const selfPaddedLeafTypes = new Set([
+      "profile-badge",
+      "heart-like",
+      "claim-profile",
+      "social-group",
+    ]);
+    const hasSidePadding =
+      node.style.paddingLeft !== undefined ||
+      node.style.paddingRight !== undefined ||
+      node.style.paddingTop !== undefined ||
+      node.style.paddingBottom !== undefined;
+    if (hasSidePadding && !selfPaddedLeafTypes.has(node.type)) {
+      const padL = node.style.paddingLeft ?? node.style.paddingX ?? node.style.padding ?? 0;
+      const padR = node.style.paddingRight ?? node.style.paddingX ?? node.style.padding ?? 0;
+      const padT = node.style.paddingTop ?? node.style.paddingY ?? node.style.padding ?? 0;
+      const padB = node.style.paddingBottom ?? node.style.paddingY ?? node.style.padding ?? 0;
+      return (
+        <div
+          className="w-full h-full box-border overflow-visible"
+          style={{
+            paddingLeft: padL ? `${padL}px` : undefined,
+            paddingRight: padR ? `${padR}px` : undefined,
+            paddingTop: padT ? `${padT}px` : undefined,
+            paddingBottom: padB ? `${padB}px` : undefined,
+          }}
+        >
+          {leafElement}
+        </div>
+      );
+    }
+    return leafElement;
   };
 
   const topLevelNodes = nodes

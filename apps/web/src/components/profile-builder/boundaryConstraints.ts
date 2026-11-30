@@ -428,29 +428,57 @@ export function applyLeafNodeResize(
   const isVerticalSide = handle === "n" || handle === "s";
 
   if (isHorizontalSide) {
-    const deltaW = targetRect.width - initialNode.width;
-    const basePadX = initialNode.style.paddingX ?? initialNode.style.padding ?? 0;
-    const nextPadX = Math.max(0, Math.round(basePadX + deltaW / 2));
+    const nextW = Math.round(targetRect.width);
+    const deltaW = nextW - initialNode.width;
+    const initPadL =
+      initialNode.style.paddingLeft ??
+      initialNode.style.paddingX ??
+      initialNode.style.padding ??
+      0;
+    const initPadR =
+      initialNode.style.paddingRight ??
+      initialNode.style.paddingX ??
+      initialNode.style.padding ??
+      0;
+    const nextPadL =
+      handle === "w" ? Math.max(0, Math.round(initPadL + deltaW)) : initPadL;
+    const nextPadR =
+      handle === "e" ? Math.max(0, Math.round(initPadR + deltaW)) : initPadR;
     return {
       x: Math.round(targetRect.x),
-      width: Math.round(targetRect.width),
+      width: nextW,
       style: {
         ...initialNode.style,
-        paddingX: nextPadX,
+        paddingLeft: nextPadL,
+        paddingRight: nextPadR,
       },
     };
   }
 
   if (isVerticalSide) {
-    const deltaH = targetRect.height - initialNode.height;
-    const basePadY = initialNode.style.paddingY ?? initialNode.style.padding ?? 0;
-    const nextPadY = Math.max(0, Math.round(basePadY + deltaH / 2));
+    const nextH = Math.round(targetRect.height);
+    const deltaH = nextH - initialNode.height;
+    const initPadT =
+      initialNode.style.paddingTop ??
+      initialNode.style.paddingY ??
+      initialNode.style.padding ??
+      0;
+    const initPadB =
+      initialNode.style.paddingBottom ??
+      initialNode.style.paddingY ??
+      initialNode.style.padding ??
+      0;
+    const nextPadT =
+      handle === "n" ? Math.max(0, Math.round(initPadT + deltaH)) : initPadT;
+    const nextPadB =
+      handle === "s" ? Math.max(0, Math.round(initPadB + deltaH)) : initPadB;
     return {
       y: Math.round(targetRect.y),
-      height: Math.round(targetRect.height),
+      height: nextH,
       style: {
         ...initialNode.style,
-        paddingY: nextPadY,
+        paddingTop: nextPadT,
+        paddingBottom: nextPadB,
       },
     };
   }

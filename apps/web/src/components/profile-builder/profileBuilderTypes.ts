@@ -93,6 +93,10 @@ export interface BuilderStyle {
   padding?: number;
   paddingX?: number;
   paddingY?: number;
+  paddingTop?: number;
+  paddingRight?: number;
+  paddingBottom?: number;
+  paddingLeft?: number;
   gap?: number;
   layoutMode?: BuilderLayoutMode;
   alignItems?: "start" | "center" | "end" | "stretch";
