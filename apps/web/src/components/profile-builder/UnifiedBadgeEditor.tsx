@@ -161,9 +161,14 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between px-2 py-1.5 rounded bg-[#0a0a0f] border border-[#1d1d26]">
-          <span className="text-[9px] text-neutral-500 uppercase">Preview</span>
-          <UnifiedBadge config={config} dataTestId={`${testIdPrefix}-live-preview`} />
+        <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#0a0a0f] border border-[#1d1d26]">
+          <span className="text-[9px] text-neutral-500 uppercase shrink-0">Preview</span>
+          <div
+            className="w-[180px] h-[64px] flex items-center justify-center overflow-hidden shrink-0"
+            data-testid={`${testIdPrefix}-live-preview-container`}
+          >
+            <UnifiedBadge config={config} dataTestId={`${testIdPrefix}-live-preview`} />
+          </div>
         </div>
       </div>
 
@@ -713,33 +718,53 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
         </div>
 
         {config.effects.glow && (
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">
-                Glow Color
-              </label>
-              <input
-                type="color"
-                value={
-                  config.effects.glowColor.startsWith("#")
-                    ? config.effects.glowColor
-                    : "#ffffff"
-                }
-                onChange={(e) => patchEffects({ glowColor: e.target.value })}
-                className="w-full h-7 rounded border border-[#2e2e38] bg-transparent cursor-pointer"
-              />
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">
+                  Glow Color
+                </label>
+                <input
+                  type="color"
+                  value={
+                    config.effects.glowColor.startsWith("#")
+                      ? config.effects.glowColor
+                      : "#ffffff"
+                  }
+                  onChange={(e) => patchEffects({ glowColor: e.target.value })}
+                  className="w-full h-7 rounded border border-[#2e2e38] bg-transparent cursor-pointer"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">
+                  Glow Blur ({config.effects.glowIntensity}px)
+                </label>
+                <input
+                  type="range"
+                  min={2}
+                  max={32}
+                  value={config.effects.glowIntensity}
+                  onChange={(e) => patchEffects({ glowIntensity: Number(e.target.value) })}
+                  className="w-full accent-white mt-1.5"
+                  data-testid={`${testIdPrefix}-glow-blur`}
+                />
+              </div>
             </div>
             <div>
-              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">
-                Glow ({config.effects.glowIntensity}px)
-              </label>
+              <div className="flex items-center justify-between text-[9px] text-neutral-500 uppercase mb-0.5">
+                <span>Glow Strength</span>
+                <span className="text-neutral-300 font-mono" data-testid={`${testIdPrefix}-glow-strength-value`}>
+                  {config.effects.glowStrength ?? 75}%
+                </span>
+              </div>
               <input
                 type="range"
-                min={2}
-                max={32}
-                value={config.effects.glowIntensity}
-                onChange={(e) => patchEffects({ glowIntensity: Number(e.target.value) })}
-                className="w-full accent-white mt-1.5"
+                min={0}
+                max={100}
+                value={config.effects.glowStrength ?? 75}
+                onChange={(e) => patchEffects({ glowStrength: Number(e.target.value) })}
+                className="w-full accent-white"
+                data-testid={`${testIdPrefix}-glow-strength`}
               />
             </div>
           </div>

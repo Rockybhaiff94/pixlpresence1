@@ -91,6 +91,8 @@ export interface BuilderStyle {
   shadowOffsetX?: number;
   shadowOffsetY?: number;
   padding?: number;
+  paddingX?: number;
+  paddingY?: number;
   gap?: number;
   layoutMode?: BuilderLayoutMode;
   alignItems?: "start" | "center" | "end" | "stretch";
@@ -210,7 +212,9 @@ export interface BuilderComponentConfig {
   badgeColor?: string;
   badgeGlowEnabled?: boolean;
   badgeGlowIntensity?: number;
+  badgeGlowStrength?: number;
   badgeGlowColor?: string;
+  contentScale?: number;
   unifiedBadge?: import("./unifiedBadge").UnifiedBadgeConfig;
 
   // Profile View Counter

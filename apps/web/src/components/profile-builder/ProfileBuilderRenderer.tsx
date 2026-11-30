@@ -1217,9 +1217,18 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
 
       case "social-group": {
         const items = (node.config.socialItems || []).filter((i) => i.visible);
+        const padX = node.style.paddingX ?? node.style.padding ?? 0;
+        const padY = node.style.paddingY ?? node.style.padding ?? 0;
         return (
           <div
             className="w-full h-full flex items-center flex-wrap gap-2 overflow-hidden select-none"
+            style={{
+              paddingLeft: padX ? `${padX}px` : undefined,
+              paddingRight: padX ? `${padX}px` : undefined,
+              paddingTop: padY ? `${padY}px` : undefined,
+              paddingBottom: padY ? `${padY}px` : undefined,
+              justifyContent: padX > 0 ? "center" : undefined,
+            }}
             data-testid={`social-group-${node.id}`}
           >
             {items.length === 0 ? (
@@ -1368,10 +1377,13 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         const bgColor = node.style.backgroundColor || "#111116";
         const bgOpacity = node.style.backgroundOpacity ?? 0.85;
         const radius = node.style.borderRadius ?? 9999;
+        const scale = node.config.contentScale ?? 1;
+        const padX = node.style.paddingX ?? node.style.padding ?? 12;
+        const padY = node.style.paddingY ?? node.style.padding ?? 0;
         const content = (
           <>
             <Heart
-              size={14}
+              size={Math.max(10, Math.round(14 * scale))}
               className="shrink-0 transition-transform"
               style={{
                 color: liked ? accent : "#e4e4e7",
@@ -1408,6 +1420,11 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           borderStyle: node.style.borderStyle || "solid",
           borderRadius: `${radius}px`,
           color: liked ? "#fda4af" : "#f4f4f5",
+          fontSize: `${node.config.fontSize ?? 12}px`,
+          paddingLeft: `${padX}px`,
+          paddingRight: `${padX}px`,
+          paddingTop: padY ? `${padY}px` : undefined,
+          paddingBottom: padY ? `${padY}px` : undefined,
         };
 
         if (!isInteractive && likeState?.onToggle) {
@@ -1463,6 +1480,8 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 bgOpacity
               )
             : undefined;
+        const claimPadX = node.style.paddingX ?? node.style.padding ?? 12;
+        const claimPadY = node.style.paddingY ?? node.style.padding ?? 0;
         const claimStyle: React.CSSProperties = {
           backgroundColor: hexToRgbaSafe(bgColor, bgOpacity),
           backgroundImage: claimGrad,
@@ -1470,6 +1489,11 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           borderWidth: `${node.style.borderWidth ?? 1}px`,
           borderStyle: node.style.borderStyle || "solid",
           borderRadius: `${radius}px`,
+          fontSize: `${node.config.fontSize ?? 11}px`,
+          paddingLeft: `${claimPadX}px`,
+          paddingRight: `${claimPadX}px`,
+          paddingTop: claimPadY ? `${claimPadY}px` : undefined,
+          paddingBottom: claimPadY ? `${claimPadY}px` : undefined,
         };
 
         if (!isInteractive) {
@@ -1500,6 +1524,27 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
 
       case "profile-badge": {
         const unifiedConfig = normalizeProfileBadgeNodeConfig(node);
+        const padX = node.style.paddingX ?? 0;
+        const padY = node.style.paddingY ?? 0;
+        if (padX > 0 || padY > 0) {
+          return (
+            <div
+              className="w-full h-full flex items-center justify-center overflow-hidden"
+              style={{
+                paddingLeft: `${padX}px`,
+                paddingRight: `${padX}px`,
+                paddingTop: `${padY}px`,
+                paddingBottom: `${padY}px`,
+              }}
+            >
+              <UnifiedBadge
+                config={unifiedConfig}
+                fillContainer
+                dataTestId={`profile-badge-node-${node.id}`}
+              />
+            </div>
+          );
+        }
         return (
           <UnifiedBadge
             config={unifiedConfig}
@@ -1532,9 +1577,11 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               )
             : undefined;
 
+        const viewPadX = node.style.paddingX ?? node.style.padding ?? 12;
+        const viewPadY = node.style.paddingY ?? node.style.padding ?? 0;
         return (
           <div
-            className="w-full h-full px-3 flex items-center justify-center gap-1.5 font-mono backdrop-blur-md select-none overflow-hidden"
+            className="w-full h-full flex items-center justify-center gap-1.5 font-mono backdrop-blur-md select-none overflow-hidden"
             style={{
               backgroundColor: hexToRgbaSafe(bgColor, bgOpacity),
               backgroundImage: viewGrad,
@@ -1543,6 +1590,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               borderStyle: node.style.borderStyle || "solid",
               borderRadius: `${radius}px`,
               color: textColor,
+              paddingLeft: `${viewPadX}px`,
+              paddingRight: `${viewPadX}px`,
+              paddingTop: viewPadY ? `${viewPadY}px` : undefined,
+              paddingBottom: viewPadY ? `${viewPadY}px` : undefined,
               fontSize: `${fontSize}px`,
             }}
             title={`${rawViews.toLocaleString()} profile views`}

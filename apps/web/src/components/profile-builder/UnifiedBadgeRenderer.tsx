@@ -63,6 +63,7 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
 
   const glowColor = config.effects.glowColor || effectiveIconColor;
   const glowIntensity = Math.max(2, Math.min(36, config.effects.glowIntensity ?? 12));
+  const glowStrengthRatio = Math.max(0, Math.min(100, config.effects.glowStrength ?? 75)) / 100;
 
   const hoverClass =
     config.effects.hoverEffect === "lift"
@@ -81,9 +82,9 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
         : "";
 
   const iconFilterParts: string[] = [];
-  if (config.effects.glow) {
+  if (config.effects.glow && glowStrengthRatio > 0) {
     iconFilterParts.push(
-      `drop-shadow(0 0 ${Math.round(glowIntensity * 0.6)}px ${hexToRgba(glowColor, 0.75)})`
+      `drop-shadow(0 0 ${Math.round(glowIntensity * 0.6)}px ${hexToRgba(glowColor, 0.9 * glowStrengthRatio)})`
     );
   }
   if (config.effects.shadow && config.displayStyle === "icon-only") {
@@ -188,8 +189,8 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
       )}`
     );
   }
-  if (config.effects.glow) {
-    boxShadows.push(`0 0 ${glowIntensity}px ${hexToRgba(glowColor, 0.5)}`);
+  if (config.effects.glow && glowStrengthRatio > 0) {
+    boxShadows.push(`0 0 ${glowIntensity}px ${hexToRgba(glowColor, 0.75 * glowStrengthRatio)}`);
   }
 
   // STYLE 2: ICON WITH SQUARE

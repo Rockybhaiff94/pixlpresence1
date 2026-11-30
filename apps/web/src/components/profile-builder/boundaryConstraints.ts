@@ -1,5 +1,13 @@
 import { BuilderNode } from "./profileBuilderTypes";
 import { PROFILE_BUILDER_REGISTRY, isContainerType } from "./componentRegistry";
+import {
+  type UnifiedBadgeConfig,
+  createDefaultSocialBadgeConfig,
+  normalizeLegacyBadgeItemConfig,
+  normalizeNameBadgeConfig,
+  normalizeProfileBadgeNodeConfig,
+  normalizeSocialBadgeConfig,
+} from "./unifiedBadge";
 
 /**
  * Clamps a child node's position and dimensions strictly inside its parent's
@@ -108,6 +116,8 @@ function scaleStyleProps(
   return {
     ...style,
     ...(style.padding !== undefined ? { padding: scaleInt(style.padding, factor, 0) } : {}),
+    ...(style.paddingX !== undefined ? { paddingX: scaleInt(style.paddingX, factor, 0) } : {}),
+    ...(style.paddingY !== undefined ? { paddingY: scaleInt(style.paddingY, factor, 0) } : {}),
     ...(style.gap !== undefined ? { gap: scaleInt(style.gap, factor, 0) } : {}),
     ...(style.borderRadius !== undefined
       ? { borderRadius: scaleInt(style.borderRadius, factor, 0) }
@@ -343,4 +353,188 @@ export function applyProportionalContainerCornerScale(
   return applyContainerResize(initialNodes, containerId, targetRect, {
     forceProportional: true,
   });
+}
+
+function scaleUnifiedBadgeConfig(
+  ub: UnifiedBadgeConfig,
+  factor: number
+): UnifiedBadgeConfig {
+  return {
+    ...ub,
+    icon: {
+      ...ub.icon,
+      size: scaleInt(ub.icon.size, factor, 8) ?? Math.max(8, Math.round(20 * factor)),
+      width: ub.icon.width !== undefined ? scaleInt(ub.icon.width, factor, 8) : undefined,
+      height: ub.icon.height !== undefined ? scaleInt(ub.icon.height, factor, 8) : undefined,
+      spacing: scaleInt(ub.icon.spacing, factor, 0) ?? 0,
+    },
+    text: {
+      ...ub.text,
+      fontSize: scaleInt(ub.text.fontSize, factor, 8) ?? Math.max(8, Math.round(12 * factor)),
+      letterSpacing: Math.round((ub.text.letterSpacing || 0) * factor * 100) / 100,
+    },
+    layout: {
+      ...ub.layout,
+      padding: scaleInt(ub.layout.padding, factor, 0) ?? 0,
+      margin: scaleInt(ub.layout.margin, factor, 0) ?? 0,
+      gap: scaleInt(ub.layout.gap, factor, 0) ?? 0,
+      width: ub.layout.width !== undefined ? scaleInt(ub.layout.width, factor, 12) : undefined,
+      height: ub.layout.height !== undefined ? scaleInt(ub.layout.height, factor, 12) : undefined,
+    },
+    border: {
+      ...ub.border,
+      radius:
+        ub.border.radius >= 999
+          ? ub.border.radius
+          : (scaleInt(ub.border.radius, factor, 0) ?? ub.border.radius),
+      width: scaleNumber(ub.border.width, factor, 0) ?? ub.border.width,
+    },
+  };
+}
+
+export type ResizeHandleDirection = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+
+function getDefaultBaseFontSize(type: BuilderNode["type"]): number | undefined {
+  switch (type) {
+    case "name-text":
+      return 22;
+    case "subtitle":
+      return 13;
+    case "description":
+    case "heart-like":
+    case "claim-profile":
+    case "view-counter":
+      return 12;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Universal leaf-object resize controller:
+ * - Corner handles (`nw`, `ne`, `se`, `sw`): proportionally scale inner content (icon size, font size,
+ *   contentScale, padding, gap, border radius, and badge configs) while keeping opposite corner anchored.
+ * - Left/Right handles (`w`, `e`): adjust horizontal container width & `style.paddingX` without scaling inner content.
+ * - Top/Bottom handles (`n`, `s`): adjust vertical container height & `style.paddingY` without scaling inner content.
+ */
+export function applyLeafNodeResize(
+  initialNode: BuilderNode,
+  handle: ResizeHandleDirection,
+  targetRect: { x: number; y: number; width: number; height: number }
+): Partial<BuilderNode> {
+  const isCorner =
+    handle === "nw" || handle === "ne" || handle === "se" || handle === "sw";
+  const isHorizontalSide = handle === "e" || handle === "w";
+  const isVerticalSide = handle === "n" || handle === "s";
+
+  if (isHorizontalSide) {
+    const deltaW = targetRect.width - initialNode.width;
+    const basePadX = initialNode.style.paddingX ?? initialNode.style.padding ?? 0;
+    const nextPadX = Math.max(0, Math.round(basePadX + deltaW / 2));
+    return {
+      x: Math.round(targetRect.x),
+      width: Math.round(targetRect.width),
+      style: {
+        ...initialNode.style,
+        paddingX: nextPadX,
+      },
+    };
+  }
+
+  if (isVerticalSide) {
+    const deltaH = targetRect.height - initialNode.height;
+    const basePadY = initialNode.style.paddingY ?? initialNode.style.padding ?? 0;
+    const nextPadY = Math.max(0, Math.round(basePadY + deltaH / 2));
+    return {
+      y: Math.round(targetRect.y),
+      height: Math.round(targetRect.height),
+      style: {
+        ...initialNode.style,
+        paddingY: nextPadY,
+      },
+    };
+  }
+
+  if (!isCorner) {
+    return {
+      x: Math.round(targetRect.x),
+      y: Math.round(targetRect.y),
+      width: Math.round(targetRect.width),
+      height: Math.round(targetRect.height),
+    };
+  }
+
+  const scaleX = targetRect.width / Math.max(1, initialNode.width);
+  const scaleY = targetRect.height / Math.max(1, initialNode.height);
+  const scale =
+    Math.abs(scaleX - 1) >= Math.abs(scaleY - 1) ? scaleX : scaleY;
+
+  const nextStyle = scaleStyleProps(initialNode.style, scale);
+  const baseFont = initialNode.config.fontSize ?? getDefaultBaseFontSize(initialNode.type);
+  const scaledConfig = scaleConfigProps(
+    {
+      ...initialNode.config,
+      ...(baseFont !== undefined ? { fontSize: baseFont } : {}),
+    },
+    scale,
+    initialNode.type
+  );
+
+  const nextConfig: BuilderNode["config"] = {
+    ...scaledConfig,
+    contentScale: Math.max(
+      0.25,
+      Math.min(8, Math.round((initialNode.config.contentScale ?? 1) * scale * 1000) / 1000)
+    ),
+  };
+
+  if (initialNode.type === "profile-badge") {
+    const baseUb = initialNode.config.unifiedBadge || normalizeProfileBadgeNodeConfig(initialNode);
+    nextConfig.unifiedBadge = scaleUnifiedBadgeConfig(baseUb, scale);
+  } else if (initialNode.config.unifiedBadge) {
+    nextConfig.unifiedBadge = scaleUnifiedBadgeConfig(initialNode.config.unifiedBadge, scale);
+  }
+
+  if (initialNode.config.nameBadgeConfig) {
+    nextConfig.nameBadgeConfig = scaleUnifiedBadgeConfig(initialNode.config.nameBadgeConfig, scale);
+  } else if (initialNode.type === "name-text") {
+    const baseNameUb = normalizeNameBadgeConfig(initialNode);
+    if (baseNameUb) {
+      nextConfig.nameBadgeConfig = scaleUnifiedBadgeConfig(baseNameUb, scale);
+    }
+  }
+
+  if (initialNode.type === "social-group") {
+    const firstItem = initialNode.config.socialItems?.[0];
+    const baseSocialUb =
+      initialNode.config.socialBadgeConfig ||
+      (firstItem ? normalizeSocialBadgeConfig(firstItem) : createDefaultSocialBadgeConfig());
+    nextConfig.socialBadgeConfig = scaleUnifiedBadgeConfig(baseSocialUb, scale);
+    if (Array.isArray(initialNode.config.socialItems)) {
+      nextConfig.socialItems = initialNode.config.socialItems.map((item) =>
+        item.unifiedConfig
+          ? { ...item, unifiedConfig: scaleUnifiedBadgeConfig(item.unifiedConfig, scale) }
+          : item
+      );
+    }
+  }
+
+  if (initialNode.type === "badges-group" && Array.isArray(initialNode.config.badges)) {
+    nextConfig.badges = initialNode.config.badges.map((badge) => {
+      const baseUb = badge.unifiedConfig || normalizeLegacyBadgeItemConfig(badge);
+      return {
+        ...badge,
+        unifiedConfig: scaleUnifiedBadgeConfig(baseUb, scale),
+      };
+    });
+  }
+
+  return {
+    x: Math.round(targetRect.x),
+    y: Math.round(targetRect.y),
+    width: Math.round(targetRect.width),
+    height: Math.round(targetRect.height),
+    style: nextStyle,
+    config: nextConfig,
+  };
 }

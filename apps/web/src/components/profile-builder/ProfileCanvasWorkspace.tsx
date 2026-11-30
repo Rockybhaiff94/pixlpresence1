@@ -41,7 +41,7 @@ import {
   ProfileBuilderRenderer,
   ProfileLiveActivityData,
 } from "./ProfileBuilderRenderer";
-import { applyContainerResize, clampNodeToParent } from "./boundaryConstraints";
+import { applyContainerResize, applyLeafNodeResize, clampNodeToParent } from "./boundaryConstraints";
 import { getBuilderComponentIcon } from "./AddElementPanel";
 import { RPC_CHILD_COMPONENT_TYPES, isNodeRestrictedRpcForFree, isRpcChildLockedByParent } from "./rpcTemplates";
 
@@ -419,7 +419,7 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
 
         if (
           isCorner &&
-          (e.shiftKey || initialNode.aspectRatioLocked) &&
+          (!isContainer ? !e.altKey : e.shiftKey || initialNode.aspectRatioLocked) &&
           initialNode.width > 0 &&
           initialNode.height > 0
         ) {
@@ -507,16 +507,13 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
           );
           onReplaceNodes(resizedNodes, { skipHistory: true });
         } else {
-          onUpdateNode(
-            selectedNode.id,
-            {
-              x: Math.round(nextX),
-              y: Math.round(nextY),
-              width: Math.round(nextW),
-              height: Math.round(nextH),
-            },
-            { skipHistory: true }
-          );
+          const leafPatch = applyLeafNodeResize(initialNode, activeHandle, {
+            x: Math.round(nextX),
+            y: Math.round(nextY),
+            width: Math.round(nextW),
+            height: Math.round(nextH),
+          });
+          onUpdateNode(selectedNode.id, leafPatch, { skipHistory: true });
         }
       }
     },

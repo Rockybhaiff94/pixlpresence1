@@ -82,6 +82,7 @@ export interface UnifiedBadgeConfig {
     shadowColor: string;
     glow: boolean;
     glowIntensity: number;
+    glowStrength?: number; // 0-100 (%)
     glowColor: string;
     hoverEffect: BadgeHoverEffect;
     animation: BadgeAnimation;
@@ -169,6 +170,7 @@ export function createDefaultUnifiedBadgeConfig(
       shadowColor: "#000000",
       glow: false,
       glowIntensity: 12,
+      glowStrength: 75,
       glowColor: overrides?.defaultColor || "#ffffff",
       hoverEffect: "none",
       animation: "none",
@@ -275,6 +277,7 @@ export function normalizeProfileBadgeNodeConfig(node: BuilderNode): UnifiedBadge
       shadowColor: style.shadowColor || "#000000",
       glow: Boolean(cfg.badgeGlowEnabled),
       glowIntensity: cfg.badgeGlowIntensity ?? 12,
+      glowStrength: cfg.badgeGlowStrength ?? 75,
       glowColor: cfg.badgeGlowColor || effectiveColor,
       hoverEffect: "none",
       animation: "none",
@@ -479,6 +482,7 @@ export function unifiedConfigToProfileBadgeNodePatch(
       badgeColor: unified.icon.color,
       badgeGlowEnabled: unified.effects.glow,
       badgeGlowIntensity: unified.effects.glowIntensity,
+      badgeGlowStrength: unified.effects.glowStrength ?? 75,
       badgeGlowColor: unified.effects.glowColor,
       fontSize: unified.text.fontSize,
       fontWeight: unified.text.fontWeight,
