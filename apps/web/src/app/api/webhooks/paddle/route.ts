@@ -146,22 +146,27 @@ export async function POST(req: NextRequest) {
     const livePriceBadge =
       process.env.NEXT_PUBLIC_PADDLE_PRICE_BADGE || "pri_01m77938ah2vr0fd44jngajdzm";
 
-    let itemType: "PREMIUM" | "CUSTOM_BADGE" | null = null;
-    for (const it of items) {
-      const priceId = it.price?.id || it.price_id;
-      if (priceId === livePricePremium) {
-        itemType = "PREMIUM";
-        break;
-      } else if (priceId === livePriceBadge) {
-        itemType = "CUSTOM_BADGE";
-        break;
+    let itemType: "PREMIUM" | "CUSTOM_BADGE" | "DONATION" | null = null;
+    if (customData.itemType === "DONATION" || customData.type === "donation") {
+      itemType = "DONATION";
+    } else {
+      for (const it of items) {
+        const priceId = it.price?.id || it.price_id;
+        if (priceId === livePricePremium) {
+          itemType = "PREMIUM";
+          break;
+        } else if (priceId === livePriceBadge) {
+          itemType = "CUSTOM_BADGE";
+          break;
+        }
       }
     }
 
     if (!itemType) {
       // Check product name as fallback
       const desc = JSON.stringify(items).toLowerCase();
-      if (desc.includes("premium")) itemType = "PREMIUM";
+      if (desc.includes("donation") || desc.includes("donate")) itemType = "DONATION";
+      else if (desc.includes("premium")) itemType = "PREMIUM";
       else if (desc.includes("badge")) itemType = "CUSTOM_BADGE";
     }
 
@@ -174,6 +179,8 @@ export async function POST(req: NextRequest) {
         const sessionSecret =
           process.env.SESSION_SECRET ||
           "pixelgg-session-secret-production-random-key-2026-auth";
+        const amountCents = Number(data.details?.totals?.total || 0);
+        const currency = data.currency_code || "USD";
 
         await fetch(`${backendUrl}/api/platform/fulfill-order`, {
           method: "POST",
@@ -187,6 +194,9 @@ export async function POST(req: NextRequest) {
             itemType,
             paddleTransactionId: data.id,
             paddleCustomerId: data.customer_id,
+            amountCents,
+            currency,
+            status: "COMPLETED",
           }),
         });
         logPostHogServerEvent("paddle_fulfillment_requested", { item_type: itemType });

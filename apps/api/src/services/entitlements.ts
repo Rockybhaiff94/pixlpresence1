@@ -28,6 +28,13 @@ export interface UserCapabilities {
 
 export const FOUNDER_USER_ID = "cmw4fbemh0000a1sa2h3h5zzk";
 
+export function isWebsiteOwner(user?: {
+  id?: string | null;
+  role?: string | null;
+} | null): boolean {
+  return Boolean(user && (user.role === "ADMIN" || user.id === FOUNDER_USER_ID));
+}
+
 export function canUploadCustomBadges(user: {
   id?: string;
   role?: string;

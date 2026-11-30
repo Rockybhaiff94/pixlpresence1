@@ -453,25 +453,52 @@ export function DiscordRpcCard({
       <div className="flex items-center justify-between text-[10px] text-neutral-400">
         <span className="flex items-center gap-1.5 text-white font-semibold">
           {numType === 1 ? (
-            <Radio size={12} className="text-purple-400 animate-pulse" />
+            (() => {
+              const rawUrl = (rpc.streamUrl || "").trim();
+              const safeStreamUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+              if (safeStreamUrl) {
+                return (
+                  <a
+                    href={safeStreamUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="rpc-card-live-btn"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/50 text-purple-200 hover:text-white transition-colors"
+                  >
+                    <Radio size={11} className="text-purple-400 animate-pulse" />
+                    <span>STREAMING LIVE</span>
+                    <ExternalLink size={9} className="opacity-75" />
+                  </a>
+                );
+              }
+              return (
+                <>
+                  <Radio size={12} className="text-purple-400 animate-pulse" />
+                  STREAMING LIVE
+                </>
+              );
+            })()
           ) : numType === 2 ? (
-            <Music size={12} className="text-emerald-400" />
+            <>
+              <Music size={12} className="text-emerald-400" />
+              LISTENING TO SPOTIFY
+            </>
           ) : numType === 3 ? (
-            <Tv size={12} className="text-amber-400" />
+            <>
+              <Tv size={12} className="text-amber-400" />
+              WATCHING
+            </>
           ) : numType === 5 ? (
-            <Swords size={12} className="text-red-400" />
+            <>
+              <Swords size={12} className="text-red-400" />
+              COMPETING
+            </>
           ) : (
-            <Activity size={12} className="text-white" />
+            <>
+              <Activity size={12} className="text-white" />
+              PLAYING A GAME
+            </>
           )}
-          {numType === 1
-            ? "STREAMING LIVE"
-            : numType === 2
-            ? "LISTENING TO SPOTIFY"
-            : numType === 3
-            ? "WATCHING"
-            : numType === 5
-            ? "COMPETING"
-            : "PLAYING A GAME"}
         </span>
 
         {config.showTelemetryBadge && (

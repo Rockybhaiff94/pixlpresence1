@@ -1248,6 +1248,18 @@ rpcRouter.post('/upload', requireAuth, uploadRateLimiter, parseUploadMultipart, 
 
     slot = typeof rawTargetSlot === 'string' && rawTargetSlot.trim() ? rawTargetSlot.trim() : 'studio_asset';
 
+    if (slot === 'developer_badge') {
+      const { isWebsiteOwner } = await import('../services/entitlements');
+      if (!isWebsiteOwner(req.user)) {
+        return res.status(403).json({
+          error: 'Developer badge uploads are restricted to the website owner.',
+          code: 'OWNER_REQUIRED',
+          category: 'authorization',
+          requestId,
+        });
+      }
+    }
+
     if (slot === 'custom_badge') {
       const { canUploadCustomBadges } = await import('../services/entitlements');
       if (!canUploadCustomBadges(req.user)) {
@@ -1268,6 +1280,13 @@ rpcRouter.post('/upload', requireAuth, uploadRateLimiter, parseUploadMultipart, 
       targetSlot: slot,
       cropData,
     });
+
+    // Automatically unlock Artist badge on first successfully completed asset upload (free or paid)
+    const { grantBadgeIfMissing } = await import('../services/badgeInventory');
+    await grantBadgeIfMissing(req.user.id, 'artist');
+    if (slot === 'image_host') {
+      await grantBadgeIfMissing(req.user.id, 'image_host');
+    }
 
     res.json({
       success: true,
@@ -1450,6 +1469,9 @@ rpcRouter.post('/templates', requireAuth, async (req: any, res) => {
         isGlobal: admin ? Boolean(isGlobal) : false,
       },
     });
+
+    const { grantBadgeIfMissing } = await import('../services/badgeInventory');
+    await grantBadgeIfMissing(req.user.id, 'artist');
 
     res.json(template);
   } catch (err) {

@@ -47,20 +47,33 @@ platformRouter.post('/fulfill-order', async (req, res) => {
     return res.status(401).json({ error: 'Unauthorized internal call' });
   }
 
-  const { userId, userEmail, itemType, paddleTransactionId, paddleCustomerId } = req.body;
-  try {
-    let user: any = null;
-    if (userId) {
-      user = await prisma.user.findUnique({ where: { id: userId } });
-    }
-    if (!user && userEmail) {
-      user = await prisma.user.findUnique({ where: { email: userEmail } });
-    }
+    const { userId, userEmail, itemType, paddleTransactionId, paddleCustomerId, amountCents, currency, status } = req.body;
+    try {
+      let user: any = null;
+      if (userId) {
+        user = await prisma.user.findUnique({ where: { id: userId } });
+      }
+      if (!user && userEmail) {
+        user = await prisma.user.findUnique({ where: { email: userEmail } });
+      }
 
-    if (!user) {
-      console.warn(`[Paddle Fulfill] User not found for userId=${userId}, email=${userEmail}`);
-      return res.status(404).json({ error: 'User not found for fulfillment' });
-    }
+      if (!user) {
+        console.warn(`[Paddle Fulfill] User not found for userId=${userId}, email=${userEmail}`);
+        return res.status(404).json({ error: 'User not found for fulfillment' });
+      }
+
+      if (itemType === 'DONATION') {
+        const { recordCompletedDonation } = await import('../services/donationService');
+        const donationResult = await recordCompletedDonation({
+          userId: user.id,
+          externalTransactionId: paddleTransactionId,
+          amountCents: Number(amountCents || 0),
+          currency: currency || 'USD',
+          source: 'PADDLE',
+          status: status || 'COMPLETED',
+        });
+        return res.json({ success: true, userId: user.id, donation: donationResult });
+      }
 
     const updates: any = {};
     if (itemType === 'PREMIUM') {

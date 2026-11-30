@@ -46,7 +46,9 @@ export const BadgePickerModal: React.FC<BadgePickerModalProps> = ({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [uploadAsDeveloper, setUploadAsDeveloper] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const canUploadDeveloperBadge = badges.some((b) => b.id === "developer" && b.owned);
 
   const placedSet = useMemo(() => new Set(placedBadgeIds), [placedBadgeIds]);
 
@@ -102,10 +104,11 @@ export const BadgePickerModal: React.FC<BadgePickerModalProps> = ({
     setUploading(true);
     setUploadError(null);
     try {
+      const targetSlot = canUploadDeveloperBadge && uploadAsDeveloper ? "developer_badge" : "custom_badge";
       const formData = new FormData();
       formData.append("file", pendingFile);
       formData.append("fileName", pendingFile.name);
-      formData.append("targetSlot", "custom_badge");
+      formData.append("targetSlot", targetSlot);
 
       const res = await apiFetch("/api/rpc/upload", {
         method: "POST",
@@ -117,15 +120,20 @@ export const BadgePickerModal: React.FC<BadgePickerModalProps> = ({
         return;
       }
 
+      const isDevSlot = targetSlot === "developer_badge";
       const newBadge: BadgeInventoryItem = {
         id: `custom:${data.assetId}`,
         assetId: data.assetId,
-        name: pendingFile.name.replace(/\.[^.]+$/, "") || "Custom Badge",
-        description: data.isAnimated ? "Animated GIF custom badge" : "Custom uploaded badge",
-        category: "Custom",
-        rarity: "Epic",
-        icon: "Image",
-        defaultColor: "#ffffff",
+        name: pendingFile.name.replace(/\.[^.]+$/, "") || (isDevSlot ? "Developer Badge" : "Custom Badge"),
+        description: isDevSlot
+          ? "Custom Developer badge design"
+          : data.isAnimated
+            ? "Animated GIF custom badge"
+            : "Custom uploaded badge",
+        category: isDevSlot ? "Developer" : "Custom",
+        rarity: isDevSlot ? "Legendary" : "Epic",
+        icon: isDevSlot ? "Code2" : "Image",
+        defaultColor: isDevSlot ? "#38bdf8" : "#ffffff",
         source: "custom",
         imageUrl: data.url,
         isAnimated: Boolean(data.isAnimated),
@@ -339,6 +347,18 @@ export const BadgePickerModal: React.FC<BadgePickerModalProps> = ({
                           </div>
                         </div>
                       </div>
+                      {canUploadDeveloperBadge && (
+                        <label className="flex items-center gap-1.5 text-[10px] text-sky-300 cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={uploadAsDeveloper}
+                            onChange={(e) => setUploadAsDeveloper(e.target.checked)}
+                            className="accent-sky-400 cursor-pointer"
+                            data-testid="developer-badge-upload-toggle"
+                          />
+                          <span>Developer Badge</span>
+                        </label>
+                      )}
                       <button
                         type="button"
                         onClick={handleConfirmUpload}

@@ -239,7 +239,8 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
     );
   }
 
-  // STYLE 3: ICON WITH NAME
+  // STYLE 3 & 4: ICON WITH NAME / TEXT ONLY
+  const isTextOnly = config.displayStyle === "text-only";
   const textTransform =
     config.text.horizontalPosition || config.text.verticalPosition
       ? `translate(${config.text.horizontalPosition || 0}px, ${config.text.verticalPosition || 0}px)`
@@ -252,7 +253,7 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
       data-testid={dataTestId}
       data-badge-id={config.id}
       data-badge-source={config.source}
-      data-badge-mode="icon-name"
+      data-badge-mode={isTextOnly ? "text-only" : "icon-name"}
       className={`inline-flex items-center min-w-0 max-w-full select-none ${
         glow.active ? "overflow-visible" : "overflow-hidden"
       } ${
@@ -276,7 +277,7 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
         alignItems: ALIGN_MAP[config.layout.verticalAlign || "center"],
       }}
     >
-      {iconElement}
+      {!isTextOnly && iconElement}
       {config.text.enabled !== false && (
         <span
           className="truncate min-w-0"

@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   Bug,
   CheckCircle,
+  Code2,
   Crown,
   Egg,
   Flame,
@@ -14,6 +15,7 @@ import {
   Image,
   Medal,
   Milestone,
+  Palette,
   Shield,
   Sparkles,
   Star,
@@ -47,13 +49,18 @@ export const PREDEFINED_BADGE_COLORS: Array<{ label: string; value: string }> = 
 ];
 
 export const CLIENT_BADGE_CATALOG: Omit<BadgeInventoryItem, "owned">[] = [
-  { id: "staff", name: "Staff", description: "Official Pixel.gg staff member", category: "Staff", rarity: "Legendary", icon: "Shield", defaultColor: "#ef4444" },
-  { id: "helper", name: "Helper", description: "Community support & helper", category: "Staff", rarity: "Rare", icon: "HeartHandshake", defaultColor: "#38bdf8" },
-  { id: "premium", name: "Premium", description: "Pixel.gg Premium subscriber", category: "Entitlement", rarity: "Epic", icon: "Crown", defaultColor: "#f59e0b" },
+  { id: "staff", name: "Staff", description: "Official Pixel.gg staff member (unlocked via Staff role)", category: "Staff", rarity: "Legendary", icon: "Shield", defaultColor: "#ef4444" },
+  { id: "helper", name: "Helper", description: "Community support & helper (unlocked via Helper/Moderator role)", category: "Staff", rarity: "Rare", icon: "HeartHandshake", defaultColor: "#38bdf8" },
+  { id: "premium", name: "Premium", description: "Pixel.gg Premium subscriber (unlocked via active Premium subscription)", category: "Entitlement", rarity: "Epic", icon: "Crown", defaultColor: "#f59e0b" },
   { id: "verified", name: "Verified", description: "Verified authentic digital identity", category: "Identity", rarity: "Rare", icon: "CheckCircle", defaultColor: "#ffffff" },
-  { id: "donor", name: "Donor", description: "Financial backer & supporter", category: "Support", rarity: "Rare", icon: "Zap", defaultColor: "#eab308" },
+  { id: "donor", name: "Donator", description: "Unlocked upon completing your 1st qualifying donation", category: "Support", rarity: "Rare", icon: "Zap", defaultColor: "#eab308" },
+  { id: "legendary_donator", name: "Legendary Donator", description: "Unlocked upon completing 50 qualifying donations", category: "Support", rarity: "Legendary", icon: "Crown", defaultColor: "#fbbf24" },
+  { id: "legend", name: "Legend", description: "Awarded to distinguished Pixel.gg community legends", category: "Milestone", rarity: "Epic", icon: "Trophy", defaultColor: "#f59e0b" },
+  { id: "legend_v", name: "Legend V", description: "Awarded to elite Tier-V Pixel.gg legends", category: "Milestone", rarity: "Legendary", icon: "Sparkles", defaultColor: "#a855f7" },
+  { id: "image_host", name: "Image Hoster", description: "Unlocked upon hosting media via Pixel.gg Image Host", category: "Feature", rarity: "Uncommon", icon: "Image", defaultColor: "#a855f7" },
+  { id: "developer", name: "Developer", description: "Official Pixel.gg developer badge; supports custom developer badge designs", category: "Developer", rarity: "Legendary", icon: "Code2", defaultColor: "#38bdf8" },
+  { id: "artist", name: "Artist", description: "Automatically unlocked on your first successfully completed asset or template upload", category: "Creator", rarity: "Rare", icon: "Palette", defaultColor: "#ec4899" },
   { id: "gifter", name: "Gifter", description: "Generously gifted memberships to others", category: "Support", rarity: "Rare", icon: "Gift", defaultColor: "#ec4899" },
-  { id: "image_host", name: "Image Host", description: "Early access image & media hosting", category: "Feature", rarity: "Uncommon", icon: "Image", defaultColor: "#a855f7" },
   { id: "domain_legend", name: "Domain Legend", description: "Connected a custom root domain", category: "Feature", rarity: "Rare", icon: "Globe", defaultColor: "#22c55e" },
   { id: "og", name: "OG", description: "Platform member since inception", category: "Special", rarity: "Legendary", icon: "Flame", defaultColor: "#f97316" },
   { id: "booster", name: "Server Booster", description: "Active Discord server booster", category: "Discord", rarity: "Rare", icon: "Sparkles", defaultColor: "#c084fc" },
@@ -125,6 +132,10 @@ export function renderBadgeGlyph(
       return <Medal {...props} />;
     case "Star":
       return <Star {...props} />;
+    case "Code2":
+      return <Code2 {...props} />;
+    case "Palette":
+      return <Palette {...props} />;
     default:
       return <CheckCircle {...props} />;
   }

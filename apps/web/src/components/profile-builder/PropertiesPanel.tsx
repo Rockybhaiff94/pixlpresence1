@@ -22,6 +22,7 @@ import { apiFetch } from "@/lib/api";
 import { uploadMediaAsset, validateUploadFile } from "@/lib/uploadAsset";
 import { UnifiedBadgeEditor } from "./UnifiedBadgeEditor";
 import {
+  createDefaultButtonBadgeConfig,
   createDefaultSocialBadgeConfig,
   createDefaultUnifiedBadgeConfig,
   normalizeLegacyBadgeItemConfig,
@@ -2758,6 +2759,19 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                       + Add RPC Button
                     </button>
                   )}
+                  <div className="pt-2 border-t border-[#1e1e26]">
+                    <div className="text-[9px] text-neutral-500 uppercase tracking-wider mb-1.5">
+                      Button Appearance (Shared)
+                    </div>
+                    <UnifiedBadgeEditor
+                      config={selectedNode.config.buttonBadgeConfig || createDefaultButtonBadgeConfig()}
+                      badgeInventory={badgeInventory}
+                      isPremiumOrAdmin={isPremiumOrAdmin}
+                      onRestrictedFeature={onRestrictedFeature}
+                      testIdPrefix="rpc-btn-badge"
+                      onChange={(nextUnified) => patchConfig({ buttonBadgeConfig: nextUnified })}
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -2897,6 +2911,37 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 <option value="dashed">Dashed</option>
                 <option value="dotted">Dotted</option>
               </select>
+            </div>
+          </div>
+        </SectionGroup>
+      )}
+
+      {/* Claim Profile Button Customization */}
+      {selectedNode.type === "claim-profile" && (
+        <SectionGroup title="Claim Button">
+          <div className="space-y-2">
+            <div>
+              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Button Label</label>
+              <input
+                type="text"
+                value={selectedNode.config.claimText ?? "CLAIM YOUR OWN PROFILE ↗"}
+                onChange={(e) => patchConfig({ claimText: e.target.value })}
+                placeholder="CLAIM YOUR OWN PROFILE ↗"
+                className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+              />
+            </div>
+            <div className="pt-2 border-t border-[#1e1e26]">
+              <div className="text-[9px] text-neutral-500 uppercase tracking-wider mb-1.5">
+                Button Appearance (Shared)
+              </div>
+              <UnifiedBadgeEditor
+                config={selectedNode.config.buttonBadgeConfig || createDefaultButtonBadgeConfig()}
+                badgeInventory={badgeInventory}
+                isPremiumOrAdmin={isPremiumOrAdmin}
+                onRestrictedFeature={onRestrictedFeature}
+                testIdPrefix="claim-btn-badge"
+                onChange={(nextUnified) => patchConfig({ buttonBadgeConfig: nextUnified })}
+              />
             </div>
           </div>
         </SectionGroup>

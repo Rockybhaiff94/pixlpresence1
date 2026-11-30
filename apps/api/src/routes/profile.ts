@@ -590,6 +590,7 @@ profileRouter.get('/u/:username/like', async (req: any, res) => {
       hasLiked = Boolean(existing);
     }
 
+    res.set('Cache-Control', 'no-store');
     res.json({
       likesCount: targetUser.profile.likesCount || 0,
       hasLiked,

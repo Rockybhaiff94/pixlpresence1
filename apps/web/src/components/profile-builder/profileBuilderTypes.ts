@@ -276,6 +276,7 @@ export interface BuilderComponentConfig {
   rpcContainerResizeMode?: "responsive" | "proportional" | "fixed";
   rpcElementsLocked?: boolean;
   rpcButtons?: Array<{ id: string; label: string; url: string; variant?: "primary" | "ghost" }>;
+  buttonBadgeConfig?: import("./unifiedBadge").UnifiedBadgeConfig;
 
   // Social Media Group
   socialItems?: SocialLinkItem[];

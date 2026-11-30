@@ -26,6 +26,22 @@ export default function HomePage() {
   const structuredData = [
     {
       "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Pixel.gg",
+      url: siteUrl,
+      logo: `${siteUrl}/icon-512.png`,
+      description: DEFAULT_DESCRIPTION,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Pixel.gg",
+      url: siteUrl,
+      logo: `${siteUrl}/icon-512.png`,
+      description: DEFAULT_DESCRIPTION,
+    },
+    {
+      "@context": "https://schema.org",
       "@type": "WebSite",
       name: "Pixel.gg",
       url: siteUrl,

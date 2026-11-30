@@ -901,7 +901,7 @@ accountRouter.get('/badges', requireAuth, async (req: any, res) => {
         where: { id: req.user.id },
       }),
       prisma.uploadedAsset.findMany({
-        where: { userId: req.user.id, targetSlot: 'custom_badge' },
+        where: { userId: req.user.id, targetSlot: { in: ['custom_badge', 'developer_badge'] } },
         orderBy: { createdAt: 'desc' },
         take: 50,
         select: {
@@ -910,6 +910,7 @@ accountRouter.get('/badges', requireAuth, async (req: any, res) => {
           originalUrl: true,
           processedUrl: true,
           isAnimated: true,
+          targetSlot: true,
         },
       }),
     ]);

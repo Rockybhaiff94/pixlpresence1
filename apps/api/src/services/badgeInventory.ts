@@ -1,4 +1,5 @@
-import { canUploadCustomBadges } from "./entitlements";
+import { prisma } from "@discord-rpc/database";
+import { canUploadCustomBadges, isWebsiteOwner } from "./entitlements";
 
 export interface OfficialBadgeDef {
   id: string;
@@ -15,13 +16,18 @@ export interface OfficialBadgeDef {
 }
 
 export const OFFICIAL_BADGES: OfficialBadgeDef[] = [
-  { id: "staff", name: "Staff", description: "Official Pixel.gg staff member", category: "Staff", rarity: "Legendary", icon: "Shield", defaultColor: "#ef4444" },
-  { id: "helper", name: "Helper", description: "Community support & helper", category: "Staff", rarity: "Rare", icon: "HeartHandshake", defaultColor: "#38bdf8" },
-  { id: "premium", name: "Premium", description: "Pixel.gg Premium subscriber", category: "Entitlement", rarity: "Epic", icon: "Crown", defaultColor: "#f59e0b" },
+  { id: "staff", name: "Staff", description: "Official Pixel.gg staff member (unlocked via Staff role)", category: "Staff", rarity: "Legendary", icon: "Shield", defaultColor: "#ef4444" },
+  { id: "helper", name: "Helper", description: "Community support & helper (unlocked via Helper/Moderator role)", category: "Staff", rarity: "Rare", icon: "HeartHandshake", defaultColor: "#38bdf8" },
+  { id: "premium", name: "Premium", description: "Pixel.gg Premium subscriber (unlocked via active Premium subscription)", category: "Entitlement", rarity: "Epic", icon: "Crown", defaultColor: "#f59e0b" },
   { id: "verified", name: "Verified", description: "Verified authentic digital identity", category: "Identity", rarity: "Rare", icon: "CheckCircle", defaultColor: "#ffffff" },
-  { id: "donor", name: "Donor", description: "Financial backer & supporter", category: "Support", rarity: "Rare", icon: "Zap", defaultColor: "#eab308" },
+  { id: "donor", name: "Donator", description: "Unlocked upon completing your 1st qualifying donation", category: "Support", rarity: "Rare", icon: "Zap", defaultColor: "#eab308" },
+  { id: "legendary_donator", name: "Legendary Donator", description: "Unlocked upon completing 50 qualifying donations", category: "Support", rarity: "Legendary", icon: "Crown", defaultColor: "#fbbf24" },
+  { id: "legend", name: "Legend", description: "Awarded to distinguished Pixel.gg community legends", category: "Milestone", rarity: "Epic", icon: "Trophy", defaultColor: "#f59e0b" },
+  { id: "legend_v", name: "Legend V", description: "Awarded to elite Tier-V Pixel.gg legends", category: "Milestone", rarity: "Legendary", icon: "Sparkles", defaultColor: "#a855f7" },
+  { id: "image_host", name: "Image Hoster", description: "Unlocked upon hosting media via Pixel.gg Image Host", category: "Feature", rarity: "Uncommon", icon: "Image", defaultColor: "#a855f7" },
+  { id: "developer", name: "Developer", description: "Official Pixel.gg developer badge; supports custom developer badge designs", category: "Developer", rarity: "Legendary", icon: "Code2", defaultColor: "#38bdf8" },
+  { id: "artist", name: "Artist", description: "Automatically unlocked on your first successfully completed asset or template upload", category: "Creator", rarity: "Rare", icon: "Palette", defaultColor: "#ec4899" },
   { id: "gifter", name: "Gifter", description: "Generously gifted memberships to others", category: "Support", rarity: "Rare", icon: "Gift", defaultColor: "#ec4899" },
-  { id: "image_host", name: "Image Host", description: "Early access image & media hosting", category: "Feature", rarity: "Uncommon", icon: "Image", defaultColor: "#a855f7" },
   { id: "domain_legend", name: "Domain Legend", description: "Connected a custom root domain", category: "Feature", rarity: "Rare", icon: "Globe", defaultColor: "#22c55e" },
   { id: "og", name: "OG", description: "Platform member since inception", category: "Special", rarity: "Legendary", icon: "Flame", defaultColor: "#f97316" },
   { id: "booster", name: "Server Booster", description: "Active Discord server booster", category: "Discord", rarity: "Rare", icon: "Sparkles", defaultColor: "#c084fc" },
@@ -48,6 +54,7 @@ export const PREDEFINED_BADGE_COLORS = new Set([
 ]);
 
 export function getUserOwnedBadgeIds(user: {
+  id?: string | null;
   badges?: string | null;
   premiumStatus?: boolean;
   role?: string;
@@ -65,11 +72,52 @@ export function getUserOwnedBadgeIds(user: {
   if (user.premiumStatus && !ownedBadgeIds.includes("premium")) {
     ownedBadgeIds.push("premium");
   }
-  if (user.role === "ADMIN" && !ownedBadgeIds.includes("verified")) {
-    ownedBadgeIds.push("verified");
+  if (user.role === "MODERATOR" && !ownedBadgeIds.includes("helper")) {
+    ownedBadgeIds.push("helper");
+  }
+  if (isWebsiteOwner(user)) {
+    for (const badge of OFFICIAL_BADGES) {
+      if (!ownedBadgeIds.includes(badge.id)) {
+        ownedBadgeIds.push(badge.id);
+      }
+    }
   }
 
   return Array.from(new Set(ownedBadgeIds));
+}
+
+/**
+ * Idempotently grants a badge ID to a user's stored `badges` JSON array.
+ * Returns true if the badge was newly added, false if already present or user not found.
+ */
+export async function grantBadgeIfMissing(userId: string, badgeId: string): Promise<boolean> {
+  if (!userId || !badgeId) return false;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, badges: true },
+  });
+  if (!user) return false;
+
+  let currentBadges: string[] = [];
+  try {
+    const parsed = JSON.parse(user.badges || "[]");
+    if (Array.isArray(parsed)) {
+      currentBadges = parsed.filter((id): id is string => typeof id === "string" && id.trim().length > 0);
+    }
+  } catch {
+    currentBadges = [];
+  }
+
+  if (currentBadges.includes(badgeId)) {
+    return false;
+  }
+
+  currentBadges.push(badgeId);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { badges: JSON.stringify(currentBadges) },
+  });
+  return true;
 }
 
 export interface CustomBadgeAssetRecord {
@@ -78,6 +126,7 @@ export interface CustomBadgeAssetRecord {
   originalUrl: string;
   processedUrl?: string | null;
   isAnimated?: boolean;
+  targetSlot?: string | null;
 }
 
 export function resolveUserBadgeInventory(
@@ -92,6 +141,7 @@ export function resolveUserBadgeInventory(
 ) {
   const ownedIds = getUserOwnedBadgeIds(user);
   const ownedSet = new Set(ownedIds);
+  const ownerEntitled = isWebsiteOwner(user);
   const customEntitled = canUploadCustomBadges(user);
 
   const badges = OFFICIAL_BADGES.map((b) => ({
@@ -103,26 +153,34 @@ export function resolveUserBadgeInventory(
   // Store / Purchased badges: future integration point; never fabricate fake store items
   const storeBadges: Array<OfficialBadgeDef & { owned: boolean }> = [];
 
-  const customBadges = customAssets.map((asset) => ({
-    id: `custom:${asset.id}`,
-    assetId: asset.id,
-    name: asset.fileName ? asset.fileName.replace(/\.[^.]+$/, "") : "Custom Badge",
-    description: asset.isAnimated ? "Animated GIF custom badge" : "Custom uploaded badge",
-    category: "Custom",
-    rarity: "Epic" as const,
-    icon: "Image",
-    defaultColor: "#ffffff",
-    source: "custom" as const,
-    imageUrl: asset.processedUrl || asset.originalUrl,
-    isAnimated: Boolean(asset.isAnimated),
-    owned: customEntitled,
-  }));
+  const customBadges = customAssets.map((asset) => {
+    const isDeveloperBadge = asset.targetSlot === "developer_badge";
+    return {
+      id: `custom:${asset.id}`,
+      assetId: asset.id,
+      name: asset.fileName ? asset.fileName.replace(/\.[^.]+$/, "") : isDeveloperBadge ? "Developer Badge" : "Custom Badge",
+      description: isDeveloperBadge
+        ? "Custom Developer badge design"
+        : asset.isAnimated
+          ? "Animated GIF custom badge"
+          : "Custom uploaded badge",
+      category: isDeveloperBadge ? "Developer" : "Custom",
+      rarity: (isDeveloperBadge ? "Legendary" : "Epic") as "Legendary" | "Epic",
+      icon: isDeveloperBadge ? "Code2" : "Image",
+      defaultColor: isDeveloperBadge ? "#38bdf8" : "#ffffff",
+      source: "custom" as const,
+      imageUrl: asset.processedUrl || asset.originalUrl,
+      isAnimated: Boolean(asset.isAnimated),
+      owned: isDeveloperBadge ? ownerEntitled : customEntitled,
+    };
+  });
 
   return {
     badges,
     storeBadges,
     customBadges,
     canUploadCustomBadges: customEntitled,
+    isOwner: ownerEntitled,
     ownedBadgeIds: ownedIds,
     totalCount: badges.length,
     ownedCount: badges.filter((b) => b.owned).length,

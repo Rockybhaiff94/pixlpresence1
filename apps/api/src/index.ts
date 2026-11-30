@@ -39,6 +39,7 @@ import { Server } from 'socket.io';
 import http from 'http';
 import { startBot, stopBot, getBotStatus, botEvents } from 'bot';
 import { rpcSyncHub } from './services/rpcSyncHub';
+import { liveViewerManager } from './services/liveViewerManager';
 
 const app = express();
 const server = http.createServer(app);
@@ -53,8 +54,13 @@ io.on('connection', (socket) => {
   // Public profile client subscribes to real-time Discord presence updates
   socket.on('subscribe_profile', async (payload: { username?: string; discordId?: string }) => {
     if (payload?.username) {
-      const room = `profile:${payload.username.trim().toLowerCase()}`;
+      const cleanUsername = payload.username.trim().toLowerCase();
+      const room = `profile:${cleanUsername}`;
       socket.join(room);
+      socket.emit('live_viewer_count', {
+        username: cleanUsername,
+        viewerCount: liveViewerManager.getViewerCount(cleanUsername),
+      });
 
       // Immediately send current live presence upon subscription
       try {
@@ -78,12 +84,50 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('join_live_viewer', (payload: { username?: string; viewerKey?: string }) => {
+    const cleanUsername = payload?.username?.trim().toLowerCase();
+    if (!cleanUsername) return;
+    socket.join(`profile:${cleanUsername}`);
+    const viewerCount = liveViewerManager.joinViewer(
+      cleanUsername,
+      payload?.viewerKey || socket.id,
+      socket.id
+    );
+    io.to(`profile:${cleanUsername}`).emit('live_viewer_count', {
+      username: cleanUsername,
+      viewerCount,
+    });
+  });
+
+  socket.on('leave_live_viewer', (payload: { username?: string }) => {
+    const cleanUsername = payload?.username?.trim().toLowerCase();
+    if (!cleanUsername) return;
+    const viewerCount = liveViewerManager.leaveViewer(cleanUsername, socket.id);
+    io.to(`profile:${cleanUsername}`).emit('live_viewer_count', {
+      username: cleanUsername,
+      viewerCount,
+    });
+  });
+
   socket.on('unsubscribe_profile', (payload: { username?: string; discordId?: string }) => {
     if (payload?.username) {
-      socket.leave(`profile:${payload.username.trim().toLowerCase()}`);
+      const cleanUsername = payload.username.trim().toLowerCase();
+      socket.leave(`profile:${cleanUsername}`);
+      const viewerCount = liveViewerManager.leaveViewer(cleanUsername, socket.id);
+      io.to(`profile:${cleanUsername}`).emit('live_viewer_count', {
+        username: cleanUsername,
+        viewerCount,
+      });
     }
     if (payload?.discordId) {
       socket.leave(`profile:discord:${payload.discordId.trim()}`);
+    }
+  });
+
+  socket.on('disconnect', () => {
+    const updates = liveViewerManager.disconnectSocket(socket.id);
+    for (const update of updates) {
+      io.to(`profile:${update.username}`).emit('live_viewer_count', update);
     }
   });
 

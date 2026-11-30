@@ -115,7 +115,9 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
   const [likes, setLikes] = useState<number>(likesCount);
   const [hasLiked, setHasLiked] = useState<boolean>(false);
   const [isLiking, setIsLiking] = useState<boolean>(false);
+  const [likeError, setLikeError] = useState<string | null>(null);
   const [liveViews, setLiveViews] = useState<number>(views);
+  const [liveViewerCount, setLiveViewerCount] = useState<number>(0);
 
   useEffect(() => {
     setLiveViews(views);
@@ -138,7 +140,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
 
   useEffect(() => {
     let active = true;
-    apiFetch(`/api/profile/u/${encodeURIComponent(username)}/like`)
+    apiFetch(`/api/profile/u/${encodeURIComponent(username)}/like`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data) {
@@ -154,6 +156,21 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
 
   const handleToggleLike = async () => {
     if (isLiking) return;
+    if (isOwnerViewer) {
+      setLikeError("You cannot like your own profile.");
+      setTimeout(() => setLikeError(null), 2500);
+      return;
+    }
+
+    const prevLiked = hasLiked;
+    const prevLikes = likes;
+    const nextLiked = !prevLiked;
+    const nextLikes = Math.max(0, prevLikes + (nextLiked ? 1 : -1));
+
+    setLikeError(null);
+    setHasLiked(nextLiked);
+    setLikes(nextLikes);
+
     try {
       setIsLiking(true);
       const res = await apiFetch(`/api/profile/u/${encodeURIComponent(username)}/like`, {
@@ -161,11 +178,23 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
       });
       if (res.ok) {
         const data = await res.json();
-        setLikes(data.likesCount);
-        setHasLiked(data.liked);
+        if (typeof data.likesCount === "number") setLikes(Math.max(0, data.likesCount));
+        if (typeof data.liked === "boolean") setHasLiked(data.liked);
+      } else {
+        setHasLiked(prevLiked);
+        setLikes(prevLikes);
+        const errData = await res.json().catch(() => null);
+        if (res.status === 401) {
+          setLikeError("Sign in to like profiles.");
+          setTimeout(() => setLikeError(null), 3000);
+        } else if (errData?.error) {
+          setLikeError(errData.error);
+          setTimeout(() => setLikeError(null), 3000);
+        }
       }
     } catch (_) {
-      // Ignore
+      setHasLiked(prevLiked);
+      setLikes(prevLikes);
     } finally {
       setIsLiking(false);
     }
@@ -278,6 +307,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
           endTimestamp: data.activity.endTimestamp ?? null,
           party: data.activity.party ?? null,
           buttons: Array.isArray(data.activity.buttons) ? data.activity.buttons : null,
+          streamUrl: data.activity.streamUrl ?? null,
           streaks: data.activity.streaks ?? null,
           statistics: data.activity.statistics ?? null,
           statusLabels: data.activity.statusLabels ?? null,
@@ -303,19 +333,45 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
           endTimestamp: null,
           party: null,
           buttons: null,
+          streamUrl: null,
           streaks: null,
           statistics: null,
         });
       }
     };
 
+    const getViewerKey = () => {
+      try {
+        const existing = sessionStorage.getItem("pixel_live_viewer_key");
+        if (existing) return existing;
+        const created =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `v_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem("pixel_live_viewer_key", created);
+        return created;
+      } catch {
+        return `v_${Date.now()}`;
+      }
+    };
+
     socket.on("connect", () => {
       socket.emit("subscribe_profile", { username, discordId });
+      socket.emit("join_live_viewer", { username, viewerKey: getViewerKey() });
     });
 
     socket.on("presence_sync", handlePresenceUpdate);
     socket.on("presence_update", handlePresenceUpdate);
     socket.on("account_status_sync", handleAccountStatusSync);
+    socket.on("live_viewer_count", (payload: { username?: string; viewerCount?: number }) => {
+      if (
+        isMounted &&
+        typeof payload?.viewerCount === "number" &&
+        (!payload.username || payload.username.toLowerCase() === username.toLowerCase())
+      ) {
+        setLiveViewerCount(Math.max(0, payload.viewerCount));
+      }
+    });
     socket.on("profile_like_updated", (payload: { likesCount?: number }) => {
       if (isMounted && typeof payload?.likesCount === "number") {
         setLikes(Math.max(0, payload.likesCount));
@@ -347,6 +403,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
     return () => {
       isMounted = false;
       clearInterval(pollInterval);
+      socket.emit("leave_live_viewer", { username });
       socket.emit("unsubscribe_profile", { username, discordId });
       socket.disconnect();
     };
@@ -609,6 +666,11 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
                 />
                 <span className="font-semibold tracking-tight tabular-nums">{likes.toLocaleString()}</span>
               </button>
+              {likeError && (
+                <span className="px-2.5 py-1 rounded-full bg-black/75 border border-rose-500/40 text-rose-300 text-[10px] font-mono backdrop-blur-md">
+                  {likeError}
+                </span>
+              )}
             </div>
             <ProfileBuilderRenderer
               document={effectiveProfileBuilderDoc}
@@ -634,6 +696,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
                 musicTitle,
                 musicArtist,
                 views: liveViews,
+                liveViewerCount,
                 accountStatus,
                 discordPresence: livePresence,
               }}

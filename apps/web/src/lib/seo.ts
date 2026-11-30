@@ -28,9 +28,24 @@ export const DEFAULT_KEYWORDS = [
   "discord profile",
   "vencord rpc",
   "link in bio",
-  "guns.lol alternative",
   "custom discord status",
 ];
+
+export function createBreadcrumbJsonLd(
+  items: Array<{ name: string; path: string }>
+) {
+  const siteUrl = getSiteUrl();
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: item.name,
+      item: `${siteUrl}${item.path.startsWith("/") ? item.path : `/${item.path}`}`,
+    })),
+  };
+}
 
 interface PageMetadataOptions {
   title: string;

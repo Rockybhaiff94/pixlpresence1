@@ -29,6 +29,7 @@ import { resolvePlatformDef } from "@/components/studio/socialsEngine";
 import { formatBannerUrl } from "@/lib/api";
 import { UnifiedBadge } from "./UnifiedBadgeRenderer";
 import {
+  createDefaultButtonBadgeConfig,
   normalizeLegacyBadgeItemConfig,
   normalizeNameBadgeConfig,
   normalizeProfileBadgeNodeConfig,
@@ -65,6 +66,7 @@ export interface ProfileLiveActivityData {
   musicTitle?: string | null;
   musicArtist?: string | null;
   views?: number;
+  liveViewerCount?: number;
   accountStatus?: "online" | "idle" | "dnd" | "offline" | null;
   discordPresence?: {
     hasActivity?: boolean;
@@ -73,6 +75,7 @@ export interface ProfileLiveActivityData {
     rpcPriority?: string | null;
     type?: number | string | null;
     activityType?: number | string | null;
+    streamUrl?: string | null;
     appName?: string | null;
     name?: string | null;
     details?: string | null;
@@ -1112,6 +1115,12 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               .filter((b): b is { id: string; label: string; href: string } => Boolean(b.label && b.href))
           : [];
 
+        const safeStreamUrl =
+          vm?.numericType === 1 && activeLive?.streamUrl
+            ? sanitizeExternalUrl(activeLive.streamUrl)
+            : null;
+        const liveViewers = liveData?.liveViewerCount ?? 0;
+
         return (
           <div
             className="w-full h-full p-3.5 flex flex-col gap-2.5 overflow-hidden select-none"
@@ -1123,15 +1132,43 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               borderRadius: `${node.style.borderRadius ?? 14}px`,
             }}
           >
-            <div className="flex items-center justify-between text-[11px] text-neutral-300">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-300">
               <span className="inline-flex items-center gap-1.5 font-semibold truncate">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: statusDot }} />
                 <span className="truncate">{vm ? vm.heading : "Custom RPC"}</span>
               </span>
-              {!vm && (
-                <span className="inline-flex items-center gap-1 uppercase text-[9px] text-neutral-400 font-mono">
-                  {liveStatusVal}
-                </span>
+              {safeStreamUrl ? (
+                <div className="inline-flex items-center gap-1.5 shrink-0">
+                  <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-mono text-neutral-200 tabular-nums"
+                    data-testid="custom-rpc-live-viewers"
+                  >
+                    {liveViewers.toLocaleString()} watching
+                  </span>
+                  {!isInteractive ? (
+                    <a
+                      href={safeStreamUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="custom-rpc-live-btn"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/60 text-[9px] font-mono font-bold text-purple-100 transition-colors"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+                      <span>LIVE</span>
+                      <ExternalLink size={9} />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-600/30 border border-purple-500/60 text-[9px] font-mono font-bold text-purple-100">
+                      LIVE
+                    </span>
+                  )}
+                </div>
+              ) : (
+                !vm && (
+                  <span className="inline-flex items-center gap-1 uppercase text-[9px] text-neutral-400 font-mono">
+                    {liveStatusVal}
+                  </span>
+                )
               )}
             </div>
 
@@ -1496,6 +1533,38 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           paddingBottom: claimPadY ? `${claimPadY}px` : undefined,
         };
 
+        if (node.config.buttonBadgeConfig) {
+          const btnCfg = {
+            ...node.config.buttonBadgeConfig,
+            id: node.id,
+            name: claimLabel,
+          };
+          const badgeEl = (
+            <UnifiedBadge
+              config={btnCfg}
+              fillContainer
+              title={claimLabel}
+              dataTestId={isInteractive ? `builder-claim-node-${node.id}` : `public-claim-node-${node.id}`}
+              renderCustomIcon={(size, color) => (
+                <ExternalLink size={size} style={{ color }} className="shrink-0" />
+              )}
+            />
+          );
+          if (!isInteractive) {
+            return (
+              <a
+                href={claimHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full h-full inline-flex items-stretch transition-opacity hover:opacity-90"
+              >
+                {badgeEl}
+              </a>
+            );
+          }
+          return <div className="w-full h-full inline-flex items-stretch">{badgeEl}</div>;
+        }
+
         if (!isInteractive) {
           return (
             <a
@@ -1807,6 +1876,12 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               ? compileTextGradientStyle(node.config.textGradients, node.config.color || "#d4d4d8")
               : null;
 
+          const safeStreamUrl =
+            activeVm?.numericType === 1 && activeLive?.streamUrl
+              ? sanitizeExternalUrl(activeLive.streamUrl)
+              : null;
+          const liveViewers = liveData?.liveViewerCount ?? 0;
+
           return (
             <div
               className={`w-full h-full flex items-center gap-1.5 overflow-hidden select-none ${activeVm ? "" : "uppercase tracking-wider"}`}
@@ -1834,6 +1909,32 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               >
                 {statusLabel}
               </span>
+              {safeStreamUrl && (
+                <span className="inline-flex items-center gap-1 ml-auto shrink-0">
+                  <span
+                    className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-mono text-neutral-200 tabular-nums"
+                    data-testid="rpc-status-live-viewers"
+                  >
+                    {liveViewers.toLocaleString()}
+                  </span>
+                  {!isInteractive ? (
+                    <a
+                      href={safeStreamUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="rpc-status-live-btn"
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/60 text-[9px] font-mono font-bold text-purple-100 transition-colors"
+                    >
+                      <span>LIVE</span>
+                      <ExternalLink size={8} />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-600/30 border border-purple-500/60 text-[9px] font-mono font-bold text-purple-100">
+                      LIVE
+                    </span>
+                  )}
+                </span>
+              )}
             </div>
           );
         }
@@ -2104,10 +2205,23 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             ) : (
               buttonsToRender.slice(0, 2).map((btn) => {
                 const href = btn.href;
-                const btnStyle: React.CSSProperties = {
-                  fontSize: `${node.config.fontSize ?? 10}px`,
-                  borderRadius: node.style?.borderRadius !== undefined ? `${node.style.borderRadius}px` : undefined,
+                const baseBtnConfig = node.config.buttonBadgeConfig || createDefaultButtonBadgeConfig();
+                const mergedBtnConfig = {
+                  ...baseBtnConfig,
+                  id: btn.id,
+                  name: btn.label || "Link",
                 };
+                const badgeEl = (
+                  <UnifiedBadge
+                    config={mergedBtnConfig}
+                    fillContainer
+                    title={btn.label || "Link"}
+                    dataTestId={`rpc-button-${btn.id}`}
+                    renderCustomIcon={(size, color) => (
+                      <ExternalLink size={size} style={{ color }} className="shrink-0" />
+                    )}
+                  />
+                );
                 if (!isInteractive && href) {
                   return (
                     <a
@@ -2115,22 +2229,18 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                       href={href}
                       target={href.startsWith("http") ? "_blank" : undefined}
                       rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                      style={btnStyle}
-                      className="flex-1 min-w-[84px] min-h-[20px] px-2 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 font-semibold text-white flex items-center justify-center gap-1 truncate transition-colors"
+                      className="flex-1 min-w-[84px] min-h-[24px] inline-flex items-stretch transition-opacity hover:opacity-90"
                     >
-                      <span className="truncate">{btn.label || "Link"}</span>
-                      <ExternalLink size={9} className="shrink-0 opacity-75" />
+                      {badgeEl}
                     </a>
                   );
                 }
                 return (
                   <div
                     key={btn.id}
-                    style={btnStyle}
-                    className="flex-1 min-w-[84px] min-h-[20px] px-2 rounded-md bg-white/10 border border-white/15 font-semibold text-white flex items-center justify-center gap-1 truncate"
+                    className="flex-1 min-w-[84px] min-h-[24px] inline-flex items-stretch"
                   >
-                    <span className="truncate">{btn.label || "Link"}</span>
-                    <ExternalLink size={9} className="shrink-0 opacity-75" />
+                    {badgeEl}
                   </div>
                 );
               })

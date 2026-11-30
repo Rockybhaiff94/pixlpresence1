@@ -1,7 +1,7 @@
 import { findBadgeMeta } from "./badgeCatalog";
 import type { BuilderNode, BuilderStyle, ProfileBadgeItem, SocialLinkItem } from "./profileBuilderTypes";
 
-export type BadgeDisplayStyle = "icon-only" | "icon-square" | "icon-name";
+export type BadgeDisplayStyle = "icon-only" | "icon-square" | "icon-name" | "text-only";
 
 export type BadgeAlignment = "start" | "center" | "end";
 export type BadgeHoverEffect = "none" | "lift" | "scale" | "glow";
@@ -97,6 +97,7 @@ export function normalizeDisplayStyle(
   if (raw === "icon-only" || raw === "icon") return "icon-only";
   if (raw === "icon-square") return "icon-square";
   if (raw === "icon-name") return "icon-name";
+  if (raw === "text-only" || raw === "text") return "text-only";
   return fallback;
 }
 
@@ -586,4 +587,61 @@ export function normalizeSocialBadgeConfig(
       color: brandColor,
     },
   };
+}
+
+export function createDefaultButtonBadgeConfig(): UnifiedBadgeConfig {
+  return createDefaultUnifiedBadgeConfig({
+    id: "button",
+    name: "Button",
+    source: "custom",
+    glyphIcon: "ExternalLink",
+    defaultColor: "#ffffff",
+    displayStyle: "icon-name",
+    icon: {
+      enabled: true,
+      size: 11,
+      opacity: 0.85,
+      horizontalPosition: 0,
+      verticalPosition: 0,
+      alignment: "center",
+      spacing: 0,
+      colorMode: "custom",
+      color: "#ffffff",
+    },
+    background: {
+      enabled: true,
+      type: "solid",
+      color: "#181820",
+      gradientTo: "#262634",
+      gradientAngle: 135,
+      opacity: 0.85,
+      horizontalPosition: 0,
+      verticalPosition: 0,
+    },
+    border: {
+      enabled: true,
+      color: "#323242",
+      width: 1,
+      radius: 8,
+      opacity: 1,
+    },
+    text: {
+      enabled: true,
+      color: "#ffffff",
+      fontSize: 11,
+      fontWeight: 600,
+      fontFamily: "JetBrains Mono, monospace",
+      align: "center",
+      letterSpacing: 0,
+      horizontalPosition: 0,
+      verticalPosition: 0,
+    },
+    layout: {
+      padding: 6,
+      margin: 0,
+      gap: 6,
+      horizontalAlign: "center",
+      verticalAlign: "center",
+    },
+  });
 }

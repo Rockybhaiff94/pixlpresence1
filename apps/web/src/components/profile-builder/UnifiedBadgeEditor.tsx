@@ -83,12 +83,14 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
   const styleOptions: Array<{ id: BadgeDisplayStyle; label: string }> = [
     { id: "icon-only", label: "Icon Only" },
     { id: "icon-square", label: "Icon + Square" },
-    { id: "icon-name", label: "Icon + Name" },
+    { id: "icon-name", label: "Text + Icon" },
+    { id: "text-only", label: "Text Only" },
   ];
 
   const isIconOnly = config.displayStyle === "icon-only";
   const isIconSquare = config.displayStyle === "icon-square";
   const isIconName = config.displayStyle === "icon-name";
+  const isTextOnly = config.displayStyle === "text-only";
 
   return (
     <div className="space-y-3" data-testid={`${testIdPrefix}-editor`}>
@@ -177,7 +179,7 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
         <label className="text-[9px] text-neutral-500 uppercase block mb-1">
           Badge Display Style
         </label>
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-2 gap-1">
           {styleOptions.map((opt) => {
             const active = config.displayStyle === opt.id;
             return (
@@ -278,7 +280,7 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
               <label className="text-[9px] text-neutral-500 uppercase block mb-1">
                 Icon Alignment
               </label>
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-2 gap-1">
                 {(["start", "center", "end"] as BadgeAlignment[]).map((al) => (
                   <button
                     key={al}
@@ -369,8 +371,8 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
         )}
       </div>
 
-      {/* D. Text Customization (Only in Icon + Name) */}
-      {isIconName && (
+      {/* D. Text Customization (Text + Icon or Text Only) */}
+      {(isIconName || isTextOnly) && (
         <div className="pt-2 border-t border-[#1e1e26] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold text-neutral-300">Badge Name & Text</span>
@@ -480,7 +482,7 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
       )}
 
       {/* B. Background Customization (Hidden in Icon Only, preserved in state) */}
-      {(isIconSquare || isIconName) && (
+      {(isIconSquare || isIconName || isTextOnly) && (
         <div className="pt-2 border-t border-[#1e1e26] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold text-neutral-300">Background</span>
@@ -565,7 +567,7 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
       )}
 
       {/* C. Border Customization (Hidden in Icon Only, preserved in state) */}
-      {(isIconSquare || isIconName) && (
+      {(isIconSquare || isIconName || isTextOnly) && (
         <div className="pt-2 border-t border-[#1e1e26] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold text-neutral-300">Border</span>
@@ -657,7 +659,7 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
               className="w-full bg-[#121217] border border-[#24242d] rounded px-1.5 py-1 text-[11px] text-white outline-none"
             />
           </div>
-          {isIconName && (
+          {(isIconName || isTextOnly) && (
             <div>
               <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Gap</label>
               <input

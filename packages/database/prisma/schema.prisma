@@ -40,6 +40,7 @@ model User {
   uploadedAssets UploadedAsset[]
   profileHistory ProfileHistorySnapshot[]
   connectedAccounts ConnectedAccount[]
+  donations      Donation[]
 }
 
 model UserIdentity {
@@ -161,6 +162,21 @@ model ProfileLike {
   @@unique([profileId, userId])
   @@index([profileId])
   @@index([userId])
+}
+
+model Donation {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  externalTransactionId String?  @unique
+  amountCents           Int      @default(0)
+  currency              String   @default("USD")
+  status                String   @default("COMPLETED") // COMPLETED, PENDING, FAILED, CANCELLED
+  source                String   @default("PADDLE")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([userId, status])
 }
 
 model CookieGift {

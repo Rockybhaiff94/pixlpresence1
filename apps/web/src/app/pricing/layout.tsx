@@ -1,14 +1,26 @@
 import type { Metadata } from "next";
-import { createPageMetadata } from "@/lib/seo";
+import { createBreadcrumbJsonLd, createPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Pricing — Free & Lifetime Premium",
+  title: "Pricing — Free & Lifetime Plans",
   description:
-    "Start free with custom bio links and PixelsRPC, or upgrade once to Lifetime Premium for Studio embeds, video backgrounds, and extra aliases.",
+    "Compare Pixel.gg Free vs Lifetime Plan pricing (€7.99 one-time). Start free with bio links and PixelsRPC or unlock full Studio capabilities.",
   path: "/pricing",
-  keywords: ["pixel.gg pricing", "lifetime bio link premium", "discord rpc premium"],
+  keywords: ["pixel.gg pricing", "free bio link plan", "lifetime bio link pricing"],
 });
 
 export default function PricingLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  const breadcrumb = createBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Pricing", path: "/pricing" },
+  ]);
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+      />
+      {children}
+    </>
+  );
 }
