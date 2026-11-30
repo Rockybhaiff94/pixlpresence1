@@ -956,19 +956,35 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
 
       case "badges-group": {
         const badges = (node.config.badges || []).filter((b) => b.visible);
+        const groupGap = node.style.gap ?? 6;
+        const groupScale = node.config.contentScale ?? 1;
         return (
-          <div className="w-full h-full flex items-center flex-wrap gap-1.5 overflow-visible select-none">
+          <div
+            className="w-full h-full flex items-center flex-wrap overflow-visible select-none"
+            style={{ gap: `${groupGap}px` }}
+          >
             {badges.length === 0 ? (
               <span className="text-[10px] font-mono text-neutral-500">No visible badges</span>
             ) : (
-              badges.map((badge) => (
-                <UnifiedBadge
-                  key={badge.id}
-                  config={normalizeLegacyBadgeItemConfig(badge)}
-                  title={badge.tooltip || badge.label}
-                  dataTestId={`badges-group-item-${badge.id}`}
-                />
-              ))
+              badges.map((badge) => {
+                const cfg = normalizeLegacyBadgeItemConfig(badge);
+                const scaledCfg =
+                  groupScale !== 1
+                    ? {
+                        ...cfg,
+                        icon: { ...cfg.icon, size: Math.max(8, Math.round(cfg.icon.size * groupScale)) },
+                        text: { ...cfg.text, fontSize: Math.max(8, Math.round(cfg.text.fontSize * groupScale)) },
+                      }
+                    : cfg;
+                return (
+                  <UnifiedBadge
+                    key={badge.id}
+                    config={scaledCfg}
+                    title={badge.tooltip || badge.label}
+                    dataTestId={`badges-group-item-${badge.id}`}
+                  />
+                );
+              })
             )}
           </div>
         );
@@ -1013,10 +1029,19 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               )
             : undefined;
 
+        const musicScale = node.config.contentScale ?? 1;
+        const musicFontSize = node.config.fontSize ?? Math.max(9, Math.round(11 * musicScale));
+        const musicSubSize = Math.max(8, Math.round(musicFontSize * 0.85));
+        const musicArtworkSize = node.config.iconSize ?? Math.max(16, Math.round(36 * musicScale));
+        const musicFontFamily = node.config.fontFamily || "JetBrains Mono, monospace";
+        const musicPad = node.style.padding ?? Math.max(4, Math.round(10 * musicScale));
+
         return (
           <div
-            className="w-full h-full p-2.5 flex flex-col justify-between overflow-hidden select-none font-mono"
+            className="w-full h-full flex flex-col justify-between overflow-hidden select-none"
             style={{
+              padding: `${musicPad}px`,
+              fontFamily: musicFontFamily,
               backgroundColor: node.style.backgroundColor || "#111116",
               backgroundImage: musicGrad,
               borderColor: node.style.borderColor || "#272730",
@@ -1025,18 +1050,28 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               borderRadius: `${node.style.borderRadius ?? 12}px`,
             }}
           >
-            <div className="flex items-center justify-between text-[9px] text-neutral-400">
+            <div
+              className="flex items-center justify-between text-neutral-400"
+              style={{ fontSize: `${musicSubSize}px` }}
+            >
               <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-200">
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: accent }} />
                 Listening to {node.config.musicPlatform || "Spotify"}
               </span>
-              {node.config.isPlaying ? <Pause size={10} /> : <Play size={10} />}
+              {node.config.isPlaying ? (
+                <Pause size={Math.max(8, Math.round(musicSubSize * 1.1))} />
+              ) : (
+                <Play size={Math.max(8, Math.round(musicSubSize * 1.1))} />
+              )}
             </div>
 
             {showConfigured && trackTitle ? (
               <>
                 <div className="flex items-center gap-2.5 min-w-0 my-1">
-                  <div className="w-9 h-9 rounded-md overflow-hidden bg-[#1a1a22] border border-white/10 shrink-0 flex items-center justify-center">
+                  <div
+                    className="rounded-md overflow-hidden bg-[#1a1a22] border border-white/10 shrink-0 flex items-center justify-center"
+                    style={{ width: `${musicArtworkSize}px`, height: `${musicArtworkSize}px` }}
+                  >
                     {node.config.artworkUrl ? (
                       <img
                         src={node.config.artworkUrl}
@@ -1045,17 +1080,31 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                         draggable={false}
                       />
                     ) : (
-                      <Music size={14} className="text-neutral-400" />
+                      <Music
+                        size={Math.max(10, Math.round(musicArtworkSize * 0.4))}
+                        className="text-neutral-400"
+                      />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-bold text-white truncate">{trackTitle}</div>
-                    <div className="text-[10px] text-neutral-400 truncate">
+                    <div
+                      className="font-bold text-white truncate"
+                      style={{ fontSize: `${musicFontSize}px` }}
+                    >
+                      {trackTitle}
+                    </div>
+                    <div
+                      className="text-neutral-400 truncate"
+                      style={{ fontSize: `${musicSubSize}px` }}
+                    >
                       {artist || "Unknown Artist"}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-[9px] text-neutral-500">
+                <div
+                  className="flex items-center gap-2 text-neutral-500"
+                  style={{ fontSize: `${musicSubSize}px` }}
+                >
                   <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full"
@@ -1071,7 +1120,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 </div>
               </>
             ) : (
-              <div className="flex-1 flex items-center text-[10px] text-neutral-500">
+              <div className="flex-1 flex items-center text-neutral-500" style={{ fontSize: `${musicSubSize}px` }}>
                 {node.config.musicEmptyText || "No audio currently playing"}
               </div>
             )}
@@ -1335,10 +1384,13 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 node.style.backgroundOpacity ?? 1
               )
             : undefined;
+        const modTitleSize = node.config.fontSize ?? Math.max(9, Math.round(12 * (node.config.contentScale ?? 1)));
+        const modSubSize = Math.max(8, Math.round(modTitleSize * 0.75));
         return (
           <div
-            className="w-full h-full p-2.5 flex flex-col justify-between font-mono select-none overflow-hidden"
+            className="w-full h-full p-2.5 flex flex-col justify-between select-none overflow-hidden"
             style={{
+              fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
               backgroundColor: node.style.backgroundColor || "#121217",
               backgroundImage: modGrad,
               borderColor: node.style.borderColor || "#262630",
@@ -1348,19 +1400,28 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             }}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[9px] uppercase tracking-wider text-neutral-400">
+              <span
+                className="uppercase tracking-wider text-neutral-400"
+                style={{ fontSize: `${modSubSize}px` }}
+              >
                 {node.config.customSubtitle || "MODULE"}
               </span>
               {node.config.customBadge && (
                 <span
-                  className="text-[9px] px-1.5 py-0.5 rounded font-bold text-white"
-                  style={{ backgroundColor: node.config.accentColor || "#d71920" }}
+                  className="px-1.5 py-0.5 rounded font-bold text-white"
+                  style={{
+                    backgroundColor: node.config.accentColor || "#d71920",
+                    fontSize: `${modSubSize}px`,
+                  }}
                 >
                   {node.config.customBadge}
                 </span>
               )}
             </div>
-            <div className="text-xs font-bold text-white truncate">
+            <div
+              className="font-bold text-white truncate"
+              style={{ fontSize: `${modTitleSize}px`, color: node.config.color || "#ffffff" }}
+            >
               {node.config.customTitle || node.name}
             </div>
           </div>
@@ -1421,10 +1482,12 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         const padR = node.style.paddingRight ?? node.style.paddingX ?? node.style.padding ?? 12;
         const padT = node.style.paddingTop ?? node.style.paddingY ?? node.style.padding ?? 0;
         const padB = node.style.paddingBottom ?? node.style.paddingY ?? node.style.padding ?? 0;
+        const heartIconSize = node.config.iconSize ?? Math.max(10, Math.round(14 * scale));
+        const heartGap = node.style.gap ?? 8;
         const content = (
           <>
             <Heart
-              size={Math.max(10, Math.round(14 * scale))}
+              size={heartIconSize}
               className="shrink-0 transition-transform"
               style={{
                 color: liked ? accent : "#e4e4e7",
@@ -1460,8 +1523,10 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           borderWidth: `${node.style.borderWidth ?? 1}px`,
           borderStyle: node.style.borderStyle || "solid",
           borderRadius: `${radius}px`,
-          color: liked ? "#fda4af" : "#f4f4f5",
+          color: liked ? "#fda4af" : node.config.color || "#f4f4f5",
+          fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
           fontSize: `${node.config.fontSize ?? 12}px`,
+          gap: `${heartGap}px`,
           paddingLeft: `${padL}px`,
           paddingRight: `${padR}px`,
           paddingTop: padT ? `${padT}px` : undefined,
@@ -1654,11 +1719,17 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               )
             : undefined;
 
-        const viewPadX = node.style.paddingX ?? node.style.padding ?? 12;
-        const viewPadY = node.style.paddingY ?? node.style.padding ?? 0;
+        const viewPadL = node.style.paddingLeft ?? node.style.paddingX ?? node.style.padding ?? 12;
+        const viewPadR = node.style.paddingRight ?? node.style.paddingX ?? node.style.padding ?? 12;
+        const viewPadT = node.style.paddingTop ?? node.style.paddingY ?? node.style.padding ?? 0;
+        const viewPadB = node.style.paddingBottom ?? node.style.paddingY ?? node.style.padding ?? 0;
+        const viewIconSize =
+          node.config.iconSize ??
+          Math.max(12, Math.round(fontSize * 1.08));
+        const viewGap = node.style.gap ?? 6;
         return (
           <div
-            className="w-full h-full flex items-center justify-center gap-1.5 font-mono backdrop-blur-md select-none overflow-hidden"
+            className="w-full h-full flex items-center justify-center backdrop-blur-md select-none overflow-hidden"
             style={{
               backgroundColor: hexToRgbaSafe(bgColor, bgOpacity),
               backgroundImage: viewGrad,
@@ -1667,10 +1738,12 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               borderStyle: node.style.borderStyle || "solid",
               borderRadius: `${radius}px`,
               color: textColor,
-              paddingLeft: `${viewPadX}px`,
-              paddingRight: `${viewPadX}px`,
-              paddingTop: viewPadY ? `${viewPadY}px` : undefined,
-              paddingBottom: viewPadY ? `${viewPadY}px` : undefined,
+              fontFamily: node.config.fontFamily || "JetBrains Mono, monospace",
+              gap: `${viewGap}px`,
+              paddingLeft: `${viewPadL}px`,
+              paddingRight: `${viewPadR}px`,
+              paddingTop: viewPadT ? `${viewPadT}px` : undefined,
+              paddingBottom: viewPadB ? `${viewPadB}px` : undefined,
               fontSize: `${fontSize}px`,
             }}
             title={`${rawViews.toLocaleString()} profile views`}
@@ -1678,7 +1751,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             data-raw-views={rawViews}
           >
             {showIcon && (
-              <Eye size={Math.max(12, Math.round(fontSize * 1.08))} className="shrink-0 opacity-85" />
+              <Eye size={viewIconSize} className="shrink-0 opacity-85" />
             )}
             <span className="font-bold tracking-tight truncate" data-testid={`view-counter-text-${node.id}`}>
               {formatted}
@@ -2272,6 +2345,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
       "heart-like",
       "claim-profile",
       "social-group",
+      "view-counter",
     ]);
     const hasSidePadding =
       node.style.paddingLeft !== undefined ||

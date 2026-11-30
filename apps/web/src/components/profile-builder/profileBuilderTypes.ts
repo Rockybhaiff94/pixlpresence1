@@ -219,6 +219,7 @@ export interface BuilderComponentConfig {
   badgeGlowStrength?: number;
   badgeGlowColor?: string;
   contentScale?: number;
+  iconSize?: number;
   unifiedBadge?: import("./unifiedBadge").UnifiedBadgeConfig;
 
   // Profile View Counter

@@ -118,6 +118,10 @@ function scaleStyleProps(
     ...(style.padding !== undefined ? { padding: scaleInt(style.padding, factor, 0) } : {}),
     ...(style.paddingX !== undefined ? { paddingX: scaleInt(style.paddingX, factor, 0) } : {}),
     ...(style.paddingY !== undefined ? { paddingY: scaleInt(style.paddingY, factor, 0) } : {}),
+    ...(style.paddingTop !== undefined ? { paddingTop: scaleInt(style.paddingTop, factor, 0) } : {}),
+    ...(style.paddingRight !== undefined ? { paddingRight: scaleInt(style.paddingRight, factor, 0) } : {}),
+    ...(style.paddingBottom !== undefined ? { paddingBottom: scaleInt(style.paddingBottom, factor, 0) } : {}),
+    ...(style.paddingLeft !== undefined ? { paddingLeft: scaleInt(style.paddingLeft, factor, 0) } : {}),
     ...(style.gap !== undefined ? { gap: scaleInt(style.gap, factor, 0) } : {}),
     ...(style.borderRadius !== undefined
       ? { borderRadius: scaleInt(style.borderRadius, factor, 0) }
@@ -140,10 +144,33 @@ function scaleConfigProps(
   factor: number,
   nodeType?: BuilderNode["type"]
 ): BuilderNode["config"] {
-  const baseFontSize = config.fontSize ?? (nodeType === "rpc-buttons" ? 10 : undefined);
+  const defaultFontByType =
+    nodeType === "rpc-buttons"
+      ? 10
+      : nodeType === "music-display"
+        ? 11
+        : nodeType === "custom-component" || nodeType === "badges-group"
+          ? 12
+          : undefined;
+  const baseFontSize = config.fontSize ?? defaultFontByType;
+  const defaultIconByType =
+    nodeType === "music-display"
+      ? 36
+      : nodeType === "heart-like"
+        ? 14
+        : nodeType === "view-counter"
+          ? 12
+          : undefined;
+  const baseIconSize = config.iconSize ?? defaultIconByType;
+
   return {
     ...config,
+    contentScale: Math.max(
+      0.25,
+      Math.min(8, Math.round((config.contentScale ?? 1) * factor * 1000) / 1000)
+    ),
     ...(baseFontSize !== undefined ? { fontSize: scaleInt(baseFontSize, factor, 8) } : {}),
+    ...(baseIconSize !== undefined ? { iconSize: scaleInt(baseIconSize, factor, 8) } : {}),
     ...(config.letterSpacing !== undefined
       ? { letterSpacing: Math.round(config.letterSpacing * factor * 100) / 100 }
       : {}),
@@ -153,6 +180,18 @@ function scaleConfigProps(
       : {}),
     ...(config.separatorThickness !== undefined
       ? { separatorThickness: scaleInt(config.separatorThickness, factor, 1) }
+      : {}),
+    ...(config.unifiedBadge
+      ? { unifiedBadge: scaleUnifiedBadgeConfig(config.unifiedBadge, factor) }
+      : {}),
+    ...(config.nameBadgeConfig
+      ? { nameBadgeConfig: scaleUnifiedBadgeConfig(config.nameBadgeConfig, factor) }
+      : {}),
+    ...(config.socialBadgeConfig
+      ? { socialBadgeConfig: scaleUnifiedBadgeConfig(config.socialBadgeConfig, factor) }
+      : {}),
+    ...(config.buttonBadgeConfig
+      ? { buttonBadgeConfig: scaleUnifiedBadgeConfig(config.buttonBadgeConfig, factor) }
       : {}),
   };
 }
@@ -516,16 +555,11 @@ export function applyLeafNodeResize(
     ),
   };
 
-  if (initialNode.type === "profile-badge") {
-    const baseUb = initialNode.config.unifiedBadge || normalizeProfileBadgeNodeConfig(initialNode);
-    nextConfig.unifiedBadge = scaleUnifiedBadgeConfig(baseUb, scale);
-  } else if (initialNode.config.unifiedBadge) {
-    nextConfig.unifiedBadge = scaleUnifiedBadgeConfig(initialNode.config.unifiedBadge, scale);
+  if (initialNode.type === "profile-badge" && !initialNode.config.unifiedBadge) {
+    nextConfig.unifiedBadge = scaleUnifiedBadgeConfig(normalizeProfileBadgeNodeConfig(initialNode), scale);
   }
 
-  if (initialNode.config.nameBadgeConfig) {
-    nextConfig.nameBadgeConfig = scaleUnifiedBadgeConfig(initialNode.config.nameBadgeConfig, scale);
-  } else if (initialNode.type === "name-text") {
+  if (initialNode.type === "name-text" && !initialNode.config.nameBadgeConfig) {
     const baseNameUb = normalizeNameBadgeConfig(initialNode);
     if (baseNameUb) {
       nextConfig.nameBadgeConfig = scaleUnifiedBadgeConfig(baseNameUb, scale);
@@ -533,11 +567,11 @@ export function applyLeafNodeResize(
   }
 
   if (initialNode.type === "social-group") {
-    const firstItem = initialNode.config.socialItems?.[0];
-    const baseSocialUb =
-      initialNode.config.socialBadgeConfig ||
-      (firstItem ? normalizeSocialBadgeConfig(firstItem) : createDefaultSocialBadgeConfig());
-    nextConfig.socialBadgeConfig = scaleUnifiedBadgeConfig(baseSocialUb, scale);
+    if (!initialNode.config.socialBadgeConfig) {
+      const firstItem = initialNode.config.socialItems?.[0];
+      const baseSocialUb = firstItem ? normalizeSocialBadgeConfig(firstItem) : createDefaultSocialBadgeConfig();
+      nextConfig.socialBadgeConfig = scaleUnifiedBadgeConfig(baseSocialUb, scale);
+    }
     if (Array.isArray(initialNode.config.socialItems)) {
       nextConfig.socialItems = initialNode.config.socialItems.map((item) =>
         item.unifiedConfig

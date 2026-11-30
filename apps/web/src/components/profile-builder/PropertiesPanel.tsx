@@ -1514,19 +1514,51 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 <input
                   type="number"
                   value={selectedNode.config.fontSize ?? 12}
-                  onChange={(e) => patchConfig({ fontSize: safeNum(e.target.value, 12, 9, 32) })}
+                  onChange={(e) => patchConfig({ fontSize: safeNum(e.target.value, 12, 8, 48) })}
                   className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
                 />
               </div>
               <div>
-                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Text Color</label>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Icon Size (px)</label>
                 <input
-                  type="color"
-                  value={selectedNode.config.color?.startsWith("#") ? selectedNode.config.color : "#ffffff"}
-                  onChange={(e) => patchConfig({ color: e.target.value })}
-                  className="w-full h-7 rounded border border-[#2e2e38] bg-transparent cursor-pointer"
+                  type="number"
+                  value={selectedNode.config.iconSize ?? 12}
+                  onChange={(e) => patchConfig({ iconSize: safeNum(e.target.value, 12, 8, 48) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
                 />
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Font</label>
+                <select
+                  value={selectedNode.config.fontFamily || "JetBrains Mono, monospace"}
+                  onChange={(e) => patchConfig({ fontFamily: e.target.value })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-1.5 py-1 text-white outline-none"
+                >
+                  {AVAILABLE_FONTS.map((f) => (
+                    <option key={f.family} value={f.family}>{f.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Gap (px)</label>
+                <input
+                  type="number"
+                  value={selectedNode.style.gap ?? 6}
+                  onChange={(e) => patchStyle({ gap: safeNum(e.target.value, 6, 0, 32) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Text Color</label>
+              <input
+                type="color"
+                value={selectedNode.config.color?.startsWith("#") ? selectedNode.config.color : "#ffffff"}
+                onChange={(e) => patchConfig({ color: e.target.value })}
+                className="w-full h-7 rounded border border-[#2e2e38] bg-transparent cursor-pointer"
+              />
             </div>
             <p className="text-[9px] text-neutral-500 leading-relaxed">
               View tracking stays active even when hidden. Only administrators can permanently remove this component.
@@ -1718,6 +1750,27 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 <Plus size={11} />
                 <span>Add Badge</span>
               </button>
+              <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-[#1e1e26]">
+                <div>
+                  <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Group Gap (px)</label>
+                  <input
+                    type="number"
+                    value={selectedNode.style.gap ?? 6}
+                    onChange={(e) => patchStyle({ gap: safeNum(e.target.value, 6, 0, 32) })}
+                    className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Scale (x)</label>
+                  <input
+                    type="number"
+                    step={0.1}
+                    value={selectedNode.config.contentScale ?? 1}
+                    onChange={(e) => patchConfig({ contentScale: safeNum(e.target.value, 1, 0.25, 4) })}
+                    className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                  />
+                </div>
+              </div>
             </div>
           </SectionGroup>
         );
@@ -1766,6 +1819,127 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 }
                 className="bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
               />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Artwork Size (px)</label>
+                <input
+                  type="number"
+                  value={selectedNode.config.iconSize ?? 36}
+                  onChange={(e) => patchConfig({ iconSize: safeNum(e.target.value, 36, 16, 128) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Font Size (px)</label>
+                <input
+                  type="number"
+                  value={selectedNode.config.fontSize ?? 11}
+                  onChange={(e) => patchConfig({ fontSize: safeNum(e.target.value, 11, 8, 32) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Font</label>
+                <select
+                  value={selectedNode.config.fontFamily || "JetBrains Mono, monospace"}
+                  onChange={(e) => patchConfig({ fontFamily: e.target.value })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-1.5 py-1 text-white outline-none"
+                >
+                  {AVAILABLE_FONTS.map((f) => (
+                    <option key={f.family} value={f.family}>{f.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Accent Color</label>
+                <input
+                  type="color"
+                  value={selectedNode.config.accentColor?.startsWith("#") ? selectedNode.config.accentColor : "#22c55e"}
+                  onChange={(e) => patchConfig({ accentColor: e.target.value })}
+                  className="w-full h-7 rounded border border-[#2e2e38] bg-transparent cursor-pointer"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex items-center justify-between text-[10px] text-neutral-300 cursor-pointer">
+                <span>Playing</span>
+                <input
+                  type="checkbox"
+                  checked={selectedNode.config.isPlaying !== false}
+                  onChange={(e) => patchConfig({ isPlaying: e.target.checked })}
+                  className="accent-white cursor-pointer"
+                />
+              </label>
+              <label className="flex items-center justify-between text-[10px] text-neutral-300 cursor-pointer">
+                <span>Live Sync</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(selectedNode.config.useLiveActivity)}
+                  onChange={(e) => patchConfig({ useLiveActivity: e.target.checked })}
+                  className="accent-white cursor-pointer"
+                />
+              </label>
+            </div>
+          </div>
+        </SectionGroup>
+      )}
+
+      {/* Custom Module Editor */}
+      {selectedNode.type === "custom-component" && (
+        <SectionGroup title="Custom Component">
+          <div className="space-y-2">
+            <div>
+              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Title</label>
+              <input
+                type="text"
+                value={selectedNode.config.customTitle ?? selectedNode.name}
+                onChange={(e) => patchConfig({ customTitle: e.target.value })}
+                className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Subtitle</label>
+                <input
+                  type="text"
+                  value={selectedNode.config.customSubtitle ?? "MODULE"}
+                  onChange={(e) => patchConfig({ customSubtitle: e.target.value })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Badge Tag</label>
+                <input
+                  type="text"
+                  value={selectedNode.config.customBadge ?? ""}
+                  onChange={(e) => patchConfig({ customBadge: e.target.value })}
+                  placeholder="Optional"
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Font Size (px)</label>
+                <input
+                  type="number"
+                  value={selectedNode.config.fontSize ?? 12}
+                  onChange={(e) => patchConfig({ fontSize: safeNum(e.target.value, 12, 8, 48) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Accent Color</label>
+                <input
+                  type="color"
+                  value={selectedNode.config.accentColor?.startsWith("#") ? selectedNode.config.accentColor : "#d71920"}
+                  onChange={(e) => patchConfig({ accentColor: e.target.value })}
+                  className="w-full h-7 rounded border border-[#2e2e38] bg-transparent cursor-pointer"
+                />
+              </div>
             </div>
           </div>
         </SectionGroup>
@@ -2989,6 +3163,49 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 />
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Heart Size (px)</label>
+                <input
+                  type="number"
+                  value={selectedNode.config.iconSize ?? 14}
+                  onChange={(e) => patchConfig({ iconSize: safeNum(e.target.value, 14, 8, 48) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Font Size (px)</label>
+                <input
+                  type="number"
+                  value={selectedNode.config.fontSize ?? 12}
+                  onChange={(e) => patchConfig({ fontSize: safeNum(e.target.value, 12, 8, 32) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Font</label>
+                <select
+                  value={selectedNode.config.fontFamily || "JetBrains Mono, monospace"}
+                  onChange={(e) => patchConfig({ fontFamily: e.target.value })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-1.5 py-1 text-white outline-none"
+                >
+                  {AVAILABLE_FONTS.map((f) => (
+                    <option key={f.family} value={f.family}>{f.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Gap (px)</label>
+                <input
+                  type="number"
+                  value={selectedNode.style.gap ?? 8}
+                  onChange={(e) => patchStyle({ gap: safeNum(e.target.value, 8, 0, 32) })}
+                  className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+                />
+              </div>
+            </div>
             <p className="text-[10px] text-neutral-500 leading-relaxed">
               All Heart components on this profile share one global Like count and visitor state (max 5).
             </p>
@@ -3286,6 +3503,60 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
           />
         </div>
       </SectionGroup>
+      )}
+
+      {/* Universal Spacing & Content Scale (All Leaf Elements) */}
+      {!isContainer && selectedNode.type !== "profile-badge" && (
+        <SectionGroup title="Spacing & Scale" defaultOpen={false}>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Pad Left</label>
+              <input
+                type="number"
+                value={selectedNode.style.paddingLeft ?? selectedNode.style.paddingX ?? selectedNode.style.padding ?? 0}
+                onChange={(e) => patchStyle({ paddingLeft: safeNum(e.target.value, 0, 0, 400) })}
+                className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Pad Right</label>
+              <input
+                type="number"
+                value={selectedNode.style.paddingRight ?? selectedNode.style.paddingX ?? selectedNode.style.padding ?? 0}
+                onChange={(e) => patchStyle({ paddingRight: safeNum(e.target.value, 0, 0, 400) })}
+                className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Pad Top</label>
+              <input
+                type="number"
+                value={selectedNode.style.paddingTop ?? selectedNode.style.paddingY ?? selectedNode.style.padding ?? 0}
+                onChange={(e) => patchStyle({ paddingTop: safeNum(e.target.value, 0, 0, 400) })}
+                className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Pad Bottom</label>
+              <input
+                type="number"
+                value={selectedNode.style.paddingBottom ?? selectedNode.style.paddingY ?? selectedNode.style.padding ?? 0}
+                onChange={(e) => patchStyle({ paddingBottom: safeNum(e.target.value, 0, 0, 400) })}
+                className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Content Scale (x)</label>
+            <input
+              type="number"
+              step={0.1}
+              value={selectedNode.config.contentScale ?? 1}
+              onChange={(e) => patchConfig({ contentScale: safeNum(e.target.value, 1, 0.25, 4) })}
+              className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none"
+            />
+          </div>
+        </SectionGroup>
       )}
 
       {/* Effects */}
