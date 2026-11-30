@@ -2486,7 +2486,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             data-testid="public-video-sound-toggle"
             title={videoMuted ? "Enable Video Sound" : "Mute Video Sound"}
             aria-label={videoMuted ? "Enable Video Sound" : "Mute Video Sound"}
-            className="fixed top-4 right-4 z-[1000] pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/50 hover:bg-black/70 border border-white/15 hover:border-white/30 backdrop-blur-md text-[11px] font-mono text-white transition-all cursor-pointer"
+            className="fixed top-4 right-4 z-[1000] pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/80 hover:bg-black/95 border border-white/15 hover:border-white/30 text-[11px] font-mono text-white transition-all cursor-pointer"
           >
             {videoMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
             <span>{videoMuted ? "Sound Off" : "Sound On"}</span>

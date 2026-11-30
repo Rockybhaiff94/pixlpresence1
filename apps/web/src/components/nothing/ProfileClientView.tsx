@@ -676,7 +676,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
               data-testid="public-header-metrics"
             >
               <div
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md bg-black/35 border border-white/10 text-white/85 text-[11px] font-mono shadow-sm select-none"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/80 border border-white/10 text-white/85 text-[11px] font-mono select-none"
                 title={`${liveViews.toLocaleString()} profile views`}
                 data-testid="public-header-views-btn"
                 data-raw-views={liveViews}
@@ -691,7 +691,7 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
                 onClick={handleToggleLike}
                 disabled={isLiking}
                 data-testid="public-header-like-btn"
-                className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md transition-colors cursor-pointer shadow-sm text-[11px] font-mono bg-black/35 hover:bg-black/55 border border-white/10 hover:border-white/25 text-white/85 hover:text-white"
+                className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors cursor-pointer text-[11px] font-mono bg-black/80 hover:bg-black/95 border border-white/10 hover:border-white/25 text-white/85 hover:text-white"
                 title={hasLiked ? "Unlike profile" : "Like profile"}
               >
                 <AnimatedHeart
