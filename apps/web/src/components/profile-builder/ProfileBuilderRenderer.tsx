@@ -953,7 +953,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
       case "badges-group": {
         const badges = (node.config.badges || []).filter((b) => b.visible);
         return (
-          <div className="w-full h-full flex items-center flex-wrap gap-1.5 overflow-hidden select-none">
+          <div className="w-full h-full flex items-center flex-wrap gap-1.5 overflow-visible select-none">
             {badges.length === 0 ? (
               <span className="text-[10px] font-mono text-neutral-500">No visible badges</span>
             ) : (
@@ -1221,7 +1221,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         const padY = node.style.paddingY ?? node.style.padding ?? 0;
         return (
           <div
-            className="w-full h-full flex items-center flex-wrap gap-2 overflow-hidden select-none"
+            className="w-full h-full flex items-center flex-wrap gap-2 overflow-visible select-none"
             style={{
               paddingLeft: padX ? `${padX}px` : undefined,
               paddingRight: padX ? `${padX}px` : undefined,
@@ -1529,7 +1529,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
         if (padX > 0 || padY > 0) {
           return (
             <div
-              className="w-full h-full flex items-center justify-center overflow-hidden"
+              className="w-full h-full flex items-center justify-center overflow-visible"
               style={{
                 paddingLeft: `${padX}px`,
                 paddingRight: `${padX}px`,

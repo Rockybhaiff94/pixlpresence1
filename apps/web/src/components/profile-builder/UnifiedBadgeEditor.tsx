@@ -164,7 +164,7 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
         <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-[#0a0a0f] border border-[#1d1d26]">
           <span className="text-[9px] text-neutral-500 uppercase shrink-0">Preview</span>
           <div
-            className="w-[180px] h-[64px] flex items-center justify-center overflow-hidden shrink-0"
+            className="w-[180px] h-[64px] flex items-center justify-center overflow-visible shrink-0"
             data-testid={`${testIdPrefix}-live-preview-container`}
           >
             <UnifiedBadge config={config} dataTestId={`${testIdPrefix}-live-preview`} />
@@ -741,8 +741,8 @@ export const UnifiedBadgeEditor: React.FC<UnifiedBadgeEditorProps> = ({
                 </label>
                 <input
                   type="range"
-                  min={2}
-                  max={32}
+                  min={1}
+                  max={60}
                   value={config.effects.glowIntensity}
                   onChange={(e) => patchEffects({ glowIntensity: Number(e.target.value) })}
                   className="w-full accent-white mt-1.5"

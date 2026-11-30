@@ -2,6 +2,7 @@
 
 import React from "react";
 import { findBadgeMeta, renderBadgeGlyph } from "./badgeCatalog";
+import { computeAdaptiveGlow } from "./glowUtils";
 import type { UnifiedBadgeConfig } from "./unifiedBadge";
 
 function hexToRgba(hex: string | undefined, opacity: number): string {
@@ -62,8 +63,13 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
   const overallOpacity = Math.max(0, Math.min(1, config.effects.opacity ?? 1));
 
   const glowColor = config.effects.glowColor || effectiveIconColor;
-  const glowIntensity = Math.max(2, Math.min(36, config.effects.glowIntensity ?? 12));
-  const glowStrengthRatio = Math.max(0, Math.min(100, config.effects.glowStrength ?? 75)) / 100;
+  const glow = computeAdaptiveGlow({
+    enabled: Boolean(config.effects.glow),
+    color: glowColor,
+    blurPx: config.effects.glowIntensity ?? 12,
+    strengthPct: config.effects.glowStrength ?? 75,
+    contentSizePx: Math.max(iconWidth, iconHeight),
+  });
 
   const hoverClass =
     config.effects.hoverEffect === "lift"
@@ -82,10 +88,12 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
         : "";
 
   const iconFilterParts: string[] = [];
-  if (config.effects.glow && glowStrengthRatio > 0) {
-    iconFilterParts.push(
-      `drop-shadow(0 0 ${Math.round(glowIntensity * 0.6)}px ${hexToRgba(glowColor, 0.9 * glowStrengthRatio)})`
-    );
+  if (
+    glow.active &&
+    glow.dropShadowFilter &&
+    (config.displayStyle === "icon-only" || config.background.enabled === false)
+  ) {
+    iconFilterParts.push(glow.dropShadowFilter);
   }
   if (config.effects.shadow && config.displayStyle === "icon-only") {
     iconFilterParts.push(
@@ -189,8 +197,8 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
       )}`
     );
   }
-  if (config.effects.glow && glowStrengthRatio > 0) {
-    boxShadows.push(`0 0 ${glowIntensity}px ${hexToRgba(glowColor, 0.75 * glowStrengthRatio)}`);
+  if (glow.active && glow.boxShadowLayers.length > 0 && config.background.enabled !== false) {
+    boxShadows.push(...glow.boxShadowLayers);
   }
 
   // STYLE 2: ICON WITH SQUARE
@@ -204,7 +212,9 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
         data-badge-id={config.id}
         data-badge-source={config.source}
         data-badge-mode="icon-square"
-        className={`inline-flex items-center justify-center shrink-0 select-none overflow-hidden ${
+        className={`inline-flex items-center justify-center shrink-0 select-none ${
+          glow.active ? "overflow-visible" : "overflow-hidden"
+        } ${
           bgEnabled ? "backdrop-blur-md" : ""
         } ${fillContainer ? "w-full h-full" : ""} ${hoverClass} ${animClass} ${className}`}
         style={{
@@ -243,7 +253,9 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
       data-badge-id={config.id}
       data-badge-source={config.source}
       data-badge-mode="icon-name"
-      className={`inline-flex items-center min-w-0 max-w-full select-none overflow-hidden ${
+      className={`inline-flex items-center min-w-0 max-w-full select-none ${
+        glow.active ? "overflow-visible" : "overflow-hidden"
+      } ${
         bgEnabled ? "backdrop-blur-md" : ""
       } ${fillContainer ? "w-full h-full" : ""} ${hoverClass} ${animClass} ${className}`}
       style={{
