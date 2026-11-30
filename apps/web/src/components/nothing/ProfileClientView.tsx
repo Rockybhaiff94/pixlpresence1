@@ -675,17 +675,6 @@ export const ProfileClientView: React.FC<ProfileClientProps> = ({
               className="fixed top-4 right-4 z-30 flex items-center gap-2 pointer-events-auto"
               data-testid="public-header-metrics"
             >
-              <div
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/80 border border-white/10 text-white/85 text-[11px] font-mono select-none"
-                title={`${liveViews.toLocaleString()} profile views`}
-                data-testid="public-header-views-btn"
-                data-raw-views={liveViews}
-              >
-                <Eye size={12} className="text-white/75 shrink-0" />
-                <span className="font-semibold tracking-tight tabular-nums">
-                  {formatCompactViews(liveViews)}
-                </span>
-              </div>
               <button
                 type="button"
                 onClick={handleToggleLike}
