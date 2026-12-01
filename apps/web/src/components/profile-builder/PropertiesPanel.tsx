@@ -67,6 +67,8 @@ import {
   isRpcChildType,
 } from "./rpcTemplates";
 
+import { MediaSelectionMeta } from "./BuilderModals";
+
 interface PropertiesPanelProps {
   canvas: BuilderCanvasSettings;
   nodes?: BuilderNode[];
@@ -98,7 +100,17 @@ interface PropertiesPanelProps {
     updates: Partial<BuilderNode>,
     options?: { skipHistory?: boolean }
   ) => void;
-  onOpenMediaPicker: (callback: (url: string) => void, title: string, initialUrl?: string, targetSlot?: string) => void;
+  onOpenMediaPicker: (
+    callback: (url: string, meta?: MediaSelectionMeta) => void,
+    title: string,
+    initialUrl?: string,
+    targetSlot?: string,
+    options?: {
+      bannerAspectRatio?: number;
+      bannerTargetWidth?: number;
+      bannerTargetHeight?: number;
+    }
+  ) => void;
   badgeInventory?: BadgeInventoryItem[];
   onOpenBadgePicker?: (options: {
     title: string;
@@ -840,6 +852,35 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
           </div>
         </div>
 
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="text-[9px] text-neutral-500 uppercase block mb-0.5">Rotation (°)</label>
+            <input
+              type="number"
+              disabled={transformPositionLocked}
+              value={Math.round((selectedNode.rotation ?? 0) * 10) / 10}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                const nextRot = Number.isFinite(raw) ? Math.max(-360, Math.min(360, raw)) : 0;
+                onUpdateNode(selectedNode.id, { rotation: nextRot });
+              }}
+              className="w-full bg-[#121217] border border-[#24242d] rounded px-2 py-1 text-white outline-none disabled:opacity-40"
+              data-testid="prop-rotation-input"
+            />
+          </div>
+          <div className="flex items-end">
+            <button
+              type="button"
+              disabled={transformPositionLocked}
+              onClick={() => onUpdateNode(selectedNode.id, { rotation: 0 })}
+              className="w-full py-1 rounded border border-[#24242d] bg-[#121217] hover:bg-[#1a1a22] text-neutral-400 hover:text-white text-[10px] cursor-pointer disabled:opacity-40"
+              data-testid="prop-rotation-reset"
+            >
+              Reset 0°
+            </button>
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={() =>
@@ -994,14 +1035,48 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               type="button"
               onClick={() =>
                 onOpenMediaPicker(
-                  (url) => patchConfig({ src: url }),
+                  (url, meta) => {
+                    if (meta?.imageCrop) {
+                      patchConfig({ src: url, imageCrop: meta.imageCrop });
+                    } else if (meta?.naturalWidth && meta?.naturalHeight && selectedNode.width > 0 && selectedNode.height > 0) {
+                      const fit = selectedNode.config.fit || "cover";
+                      if (fit === "cover") {
+                        const s = Math.max(selectedNode.width / meta.naturalWidth, selectedNode.height / meta.naturalHeight);
+                        const cw = Math.round(meta.naturalWidth * s);
+                        const ch = Math.round(meta.naturalHeight * s);
+                        patchConfig({
+                          src: url,
+                          imageCrop: {
+                            contentWidth: cw,
+                            contentHeight: ch,
+                            offsetX: Math.round((selectedNode.width - cw) / 2),
+                            offsetY: Math.round((selectedNode.height - ch) / 2),
+                            naturalWidth: meta.naturalWidth,
+                            naturalHeight: meta.naturalHeight,
+                          },
+                        });
+                      } else {
+                        patchConfig({ src: url, imageCrop: undefined });
+                      }
+                    } else {
+                      patchConfig({ src: url, imageCrop: undefined });
+                    }
+                  },
                   `Upload / Replace ${selectedNode.name}`,
                   selectedNode.config.src,
                   selectedNode.type === "profile-image"
                     ? "avatar"
                     : selectedNode.type === "banner-image"
                     ? "banner"
-                    : "image"
+                    : "image",
+                  selectedNode.type === "banner-image"
+                    ? {
+                        bannerAspectRatio:
+                          selectedNode.height > 0 ? selectedNode.width / selectedNode.height : 600 / 180,
+                        bannerTargetWidth: selectedNode.width,
+                        bannerTargetHeight: selectedNode.height,
+                      }
+                    : undefined
                 )
               }
               className="px-2.5 py-1.5 rounded bg-[#14141b] hover:bg-[#1e1e28] border border-[#2a2a34] text-white cursor-pointer"
@@ -3573,24 +3648,24 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
             value={Math.round((selectedNode.style.opacity ?? 1) * 100)}
             onChange={(e) => patchStyle({ opacity: Number(e.target.value) / 100 })}
             className="w-full accent-white"
+            data-testid="prop-opacity-slider"
           />
         </div>
-        {isContainer && (
-          <div>
-            <div className="flex justify-between text-[9px] text-neutral-500 mb-1">
-              <span>BACKDROP BLUR</span>
-              <span>{selectedNode.style.blur ?? 0}px</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={32}
-              value={selectedNode.style.blur ?? 0}
-              onChange={(e) => patchStyle({ blur: Number(e.target.value) })}
-              className="w-full accent-white"
-            />
+        <div>
+          <div className="flex justify-between text-[9px] text-neutral-500 mb-1">
+            <span>{isContainer ? "BACKDROP BLUR" : "CONTENT BLUR"}</span>
+            <span>{selectedNode.style.blur ?? 0}px</span>
           </div>
-        )}
+          <input
+            type="range"
+            min={0}
+            max={32}
+            value={selectedNode.style.blur ?? 0}
+            onChange={(e) => patchStyle({ blur: Number(e.target.value) })}
+            className="w-full accent-white"
+            data-testid="prop-blur-slider"
+          />
+        </div>
       </SectionGroup>
 
       {/* Advanced: Device Visibility */}

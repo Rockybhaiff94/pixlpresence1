@@ -162,11 +162,29 @@ export interface SocialLinkItem {
   unifiedConfig?: import("./unifiedBadge").UnifiedBadgeConfig;
 }
 
+export interface BuilderImageCrop {
+  /** Virtual uncropped image width in node-local pixels */
+  contentWidth: number;
+  /** Virtual uncropped image height in node-local pixels */
+  contentHeight: number;
+  /** Horizontal offset of image content relative to node crop box left (<= 0) */
+  offsetX: number;
+  /** Vertical offset of image content relative to node crop box top (<= 0) */
+  offsetY: number;
+  /** Natural pixel width of original image */
+  naturalWidth?: number;
+  /** Natural pixel height of original image */
+  naturalHeight?: number;
+  /** Zoom factor used in banner cropper */
+  zoom?: number;
+}
+
 export interface BuilderComponentConfig {
   // Banner / Profile Image / Image
   src?: string;
   fit?: "cover" | "contain" | "fill";
   objectPosition?: string;
+  imageCrop?: BuilderImageCrop;
   avatarShape?: "circle" | "rounded" | "square";
   rpcImageShape?: "square" | "circle";
   showStatusDot?: boolean;

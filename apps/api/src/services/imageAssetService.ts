@@ -555,7 +555,7 @@ export class ImageAssetService {
         const width = Math.min(scaledSize, origWidth - left);
         const height = Math.min(scaledSize, pageHeight - top);
 
-        if (origFrames === 1) {
+        if (width > 0 && height > 0 && (left > 0 || top > 0 || width < origWidth || height < pageHeight)) {
           p.extract({ left, top, width, height });
         }
       }

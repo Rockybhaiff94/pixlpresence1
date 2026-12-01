@@ -408,7 +408,8 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
               </span>
               <span>X: {Math.round(metricNode.x)}</span>
               <span>Y: {Math.round(metricNode.y)}</span>
-              <span>R: {metricNode.style.borderRadius ?? 0}</span>
+              <span data-testid="toolbar-rotation-metric">R: {Math.round((metricNode.rotation ?? 0) * 10) / 10}°</span>
+              <span>Rad: {metricNode.style.borderRadius ?? 0}</span>
               <span>P: {metricNode.style.padding ?? 0}</span>
             </div>
           )}

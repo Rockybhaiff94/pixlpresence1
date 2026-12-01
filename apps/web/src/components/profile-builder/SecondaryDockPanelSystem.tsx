@@ -36,6 +36,8 @@ import {
   SecondaryDockState,
 } from "./secondaryDockTypes";
 
+import { MediaSelectionMeta } from "./BuilderModals";
+
 interface SecondaryDockPanelSystemProps {
   hostRef: React.RefObject<HTMLDivElement | null>;
   canvas: BuilderCanvasSettings;
@@ -78,7 +80,17 @@ interface SecondaryDockPanelSystemProps {
     updates: Partial<BuilderNode>,
     options?: { skipHistory?: boolean }
   ) => void;
-  onOpenMediaPicker: (callback: (url: string) => void, title: string, initialUrl?: string, targetSlot?: string) => void;
+  onOpenMediaPicker: (
+    callback: (url: string, meta?: MediaSelectionMeta) => void,
+    title: string,
+    initialUrl?: string,
+    targetSlot?: string,
+    options?: {
+      bannerAspectRatio?: number;
+      bannerTargetWidth?: number;
+      bannerTargetHeight?: number;
+    }
+  ) => void;
   badgeInventory?: import("./badgeCatalog").BadgeInventoryItem[];
   onOpenBadgePicker?: (options: {
     title: string;

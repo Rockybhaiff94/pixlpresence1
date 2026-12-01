@@ -53,6 +53,7 @@ import { AddElementPanel } from "./AddElementPanel";
 import { ProfileCanvasWorkspace } from "./ProfileCanvasWorkspace";
 import {
   BuilderSettingsModal,
+  MediaSelectionMeta,
   MediaUploadModal,
   ProfileHistorySnapshotDetail,
   ProfilePreviewModal,
@@ -175,7 +176,10 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
     title: string;
     initialUrl: string;
     targetSlot?: string;
-    onApply: (url: string) => void;
+    bannerAspectRatio?: number;
+    bannerTargetWidth?: number;
+    bannerTargetHeight?: number;
+    onApply: (url: string, meta?: MediaSelectionMeta) => void;
   } | null>(null);
   const [badgeInventory, setBadgeInventory] = useState<BadgeInventoryItem[]>([]);
   const [storeBadgeInventory, setStoreBadgeInventory] = useState<BadgeInventoryItem[]>([]);
@@ -2144,12 +2148,15 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
           onSelect={handleSelectNode}
           onUpdateCanvas={handleUpdateCanvas}
           onUpdateNode={handleUpdateNode}
-          onOpenMediaPicker={(cb, title, init, targetSlot) =>
+          onOpenMediaPicker={(cb, title, init, targetSlot, options) =>
             setMediaModalState({
               open: true,
               title,
               initialUrl: init || "",
               targetSlot,
+              bannerAspectRatio: options?.bannerAspectRatio,
+              bannerTargetWidth: options?.bannerTargetWidth,
+              bannerTargetHeight: options?.bannerTargetHeight,
               onApply: cb,
             })
           }
@@ -2337,6 +2344,9 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
           title={mediaModalState.title}
           initialUrl={mediaModalState.initialUrl}
           targetSlot={mediaModalState.targetSlot}
+          bannerAspectRatio={mediaModalState.bannerAspectRatio}
+          bannerTargetWidth={mediaModalState.bannerTargetWidth}
+          bannerTargetHeight={mediaModalState.bannerTargetHeight}
           onSelectMedia={mediaModalState.onApply}
         />
       )}

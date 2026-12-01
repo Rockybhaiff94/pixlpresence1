@@ -1,4 +1,4 @@
-import { BuilderNode } from "./profileBuilderTypes";
+import { BuilderImageCrop, BuilderNode } from "./profileBuilderTypes";
 import { PROFILE_BUILDER_REGISTRY, isContainerType } from "./componentRegistry";
 import {
   type UnifiedBadgeConfig,
@@ -449,12 +449,72 @@ function getDefaultBaseFontSize(type: BuilderNode["type"]): number | undefined {
   }
 }
 
+export function isCroppableImageNode(type: BuilderNode["type"]): boolean {
+  return type === "image" || type === "banner-image" || type === "profile-image";
+}
+
+/**
+ * Returns the active virtual image content rect in node-local coordinates.
+ * If `node.config.imageCrop` is not yet set, derives it from naturalWidth/Height
+ * (using cover-fit if available) or falls back to the node's own dimensions.
+ */
+export function getEffectiveImageCrop(node: BuilderNode): BuilderImageCrop {
+  const existing = node.config.imageCrop;
+  if (
+    existing &&
+    Number.isFinite(existing.contentWidth) &&
+    existing.contentWidth > 0 &&
+    Number.isFinite(existing.contentHeight) &&
+    existing.contentHeight > 0
+  ) {
+    return {
+      contentWidth: existing.contentWidth,
+      contentHeight: existing.contentHeight,
+      offsetX: Number.isFinite(existing.offsetX) ? existing.offsetX : 0,
+      offsetY: Number.isFinite(existing.offsetY) ? existing.offsetY : 0,
+      ...(existing.naturalWidth ? { naturalWidth: existing.naturalWidth } : {}),
+      ...(existing.naturalHeight ? { naturalHeight: existing.naturalHeight } : {}),
+      ...(existing.zoom ? { zoom: existing.zoom } : {}),
+    };
+  }
+
+  const nw = existing?.naturalWidth;
+  const nh = existing?.naturalHeight;
+  if (nw && nh && nw > 0 && nh > 0 && node.width > 0 && node.height > 0) {
+    const fit = node.config.fit || "cover";
+    if (fit === "cover") {
+      const s = Math.max(node.width / nw, node.height / nh);
+      const cw = Math.round(nw * s);
+      const ch = Math.round(nh * s);
+      return {
+        contentWidth: cw,
+        contentHeight: ch,
+        offsetX: Math.round((node.width - cw) / 2),
+        offsetY: Math.round((node.height - ch) / 2),
+        naturalWidth: nw,
+        naturalHeight: nh,
+      };
+    }
+  }
+
+  return {
+    contentWidth: Math.max(1, Math.round(node.width)),
+    contentHeight: Math.max(1, Math.round(node.height)),
+    offsetX: 0,
+    offsetY: 0,
+    ...(nw ? { naturalWidth: nw } : {}),
+    ...(nh ? { naturalHeight: nh } : {}),
+  };
+}
+
 /**
  * Universal leaf-object resize controller:
  * - Corner handles (`nw`, `ne`, `se`, `sw`): proportionally scale inner content (icon size, font size,
- *   contentScale, padding, gap, border radius, and badge configs) while keeping opposite corner anchored.
- * - Left/Right handles (`w`, `e`): adjust horizontal container width & `style.paddingX` without scaling inner content.
- * - Top/Bottom handles (`n`, `s`): adjust vertical container height & `style.paddingY` without scaling inner content.
+ *   contentScale, padding, gap, border radius, imageCrop, and badge configs) while keeping opposite corner anchored.
+ * - Left/Right handles (`w`, `e`): for image nodes, non-destructively crops/reveals horizontal image content;
+ *   for other leaf nodes, adjusts horizontal container width & `style.paddingX` without scaling inner content.
+ * - Top/Bottom handles (`n`, `s`): for image nodes, non-destructively crops/reveals vertical image content;
+ *   for other leaf nodes, adjusts vertical container height & `style.paddingY` without scaling inner content.
  */
 export function applyLeafNodeResize(
   initialNode: BuilderNode,
@@ -465,6 +525,55 @@ export function applyLeafNodeResize(
     handle === "nw" || handle === "ne" || handle === "se" || handle === "sw";
   const isHorizontalSide = handle === "e" || handle === "w";
   const isVerticalSide = handle === "n" || handle === "s";
+  const isImageNode = isCroppableImageNode(initialNode.type) && Boolean(initialNode.config.src);
+
+  if (isImageNode && (isHorizontalSide || isVerticalSide)) {
+    const baseCrop = getEffectiveImageCrop(initialNode);
+    const nextW = Math.max(1, Math.round(targetRect.width));
+    const nextH = Math.max(1, Math.round(targetRect.height));
+
+    if (isHorizontalSide) {
+      const deltaW = nextW - initialNode.width;
+      const nextOffsetX =
+        handle === "w"
+          ? Math.min(0, Math.round(baseCrop.offsetX + deltaW))
+          : Math.min(0, Math.round(baseCrop.offsetX));
+      const maxAllowedW = Math.max(1, Math.round(baseCrop.contentWidth + nextOffsetX));
+      const clampedW = Math.min(nextW, maxAllowedW);
+      return {
+        x: Math.round(targetRect.x),
+        y: Math.round(targetRect.y),
+        width: clampedW,
+        config: {
+          ...initialNode.config,
+          imageCrop: {
+            ...baseCrop,
+            offsetX: nextOffsetX,
+          },
+        },
+      };
+    }
+
+    const deltaH = nextH - initialNode.height;
+    const nextOffsetY =
+      handle === "n"
+        ? Math.min(0, Math.round(baseCrop.offsetY + deltaH))
+        : Math.min(0, Math.round(baseCrop.offsetY));
+    const maxAllowedH = Math.max(1, Math.round(baseCrop.contentHeight + nextOffsetY));
+    const clampedH = Math.min(nextH, maxAllowedH);
+    return {
+      x: Math.round(targetRect.x),
+      y: Math.round(targetRect.y),
+      height: clampedH,
+      config: {
+        ...initialNode.config,
+        imageCrop: {
+          ...baseCrop,
+          offsetY: nextOffsetY,
+        },
+      },
+    };
+  }
 
   if (isHorizontalSide) {
     const nextW = Math.round(targetRect.width);
@@ -485,6 +594,7 @@ export function applyLeafNodeResize(
       handle === "e" ? Math.max(0, Math.round(initPadR + deltaW)) : initPadR;
     return {
       x: Math.round(targetRect.x),
+      y: Math.round(targetRect.y),
       width: nextW,
       style: {
         ...initialNode.style,
@@ -512,6 +622,7 @@ export function applyLeafNodeResize(
     const nextPadB =
       handle === "s" ? Math.max(0, Math.round(initPadB + deltaH)) : initPadB;
     return {
+      x: Math.round(targetRect.x),
       y: Math.round(targetRect.y),
       height: nextH,
       style: {
@@ -554,6 +665,17 @@ export function applyLeafNodeResize(
       Math.min(8, Math.round((initialNode.config.contentScale ?? 1) * scale * 1000) / 1000)
     ),
   };
+
+  if (isImageNode) {
+    const baseCrop = getEffectiveImageCrop(initialNode);
+    nextConfig.imageCrop = {
+      ...baseCrop,
+      contentWidth: Math.max(1, Math.round(baseCrop.contentWidth * scale)),
+      contentHeight: Math.max(1, Math.round(baseCrop.contentHeight * scale)),
+      offsetX: Math.round(baseCrop.offsetX * scale),
+      offsetY: Math.round(baseCrop.offsetY * scale),
+    };
+  }
 
   if (initialNode.type === "profile-badge" && !initialNode.config.unifiedBadge) {
     nextConfig.unifiedBadge = scaleUnifiedBadgeConfig(normalizeProfileBadgeNodeConfig(initialNode), scale);

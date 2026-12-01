@@ -10,6 +10,7 @@ import {
   Maximize2,
   Minimize2,
   Plus,
+  RotateCw,
   Scan,
   Trash2,
   Unlock,
@@ -41,7 +42,13 @@ import {
   ProfileBuilderRenderer,
   ProfileLiveActivityData,
 } from "./ProfileBuilderRenderer";
-import { applyContainerResize, applyLeafNodeResize, clampNodeToParent } from "./boundaryConstraints";
+import {
+  applyContainerResize,
+  applyLeafNodeResize,
+  clampNodeToParent,
+  getEffectiveImageCrop,
+  isCroppableImageNode,
+} from "./boundaryConstraints";
 import { getBuilderComponentIcon } from "./AddElementPanel";
 import { RPC_CHILD_COMPONENT_TYPES, isNodeRestrictedRpcForFree, isRpcChildLockedByParent } from "./rpcTemplates";
 
@@ -138,6 +145,13 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
 
   const [isDragging, setIsDragging] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
+  const [isRotating, setIsRotating] = useState(false);
+  const [rotateOrigin, setRotateOrigin] = useState<{
+    cx: number;
+    cy: number;
+    startPointerAngle: number;
+    initialRotation: number;
+  } | null>(null);
   const [activeHandle, setActiveHandle] = useState<HandleId | null>(null);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
@@ -309,6 +323,28 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
         return;
       }
 
+      if (isRotating && rotateOrigin && selectedNode && !selectedNode.locked && !isAncestorLocked(selectedNode)) {
+        const currentAngle =
+          Math.atan2(e.clientY - rotateOrigin.cy, e.clientX - rotateOrigin.cx) * (180 / Math.PI);
+        let deltaAngle = currentAngle - rotateOrigin.startPointerAngle;
+        while (deltaAngle > 180) deltaAngle -= 360;
+        while (deltaAngle < -180) deltaAngle += 360;
+
+        let nextRot = rotateOrigin.initialRotation + deltaAngle;
+        while (nextRot > 180) nextRot -= 360;
+        while (nextRot <= -180) nextRot += 360;
+
+        if (e.shiftKey) {
+          nextRot = Math.round(nextRot / 15) * 15;
+        } else {
+          nextRot = Math.round(nextRot * 10) / 10;
+        }
+
+        didMutateRef.current = true;
+        onUpdateNode(selectedNode.id, { rotation: nextRot }, { skipHistory: true });
+        return;
+      }
+
       if (!selectedNode || !initialNode || selectedNode.locked || isAncestorLocked(selectedNode)) {
         return;
       }
@@ -412,6 +448,18 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
           activeHandle === "sw";
         const isContainer = isContainerType(initialNode.type);
 
+        const theta = ((initialNode.rotation ?? 0) * Math.PI) / 180;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        const localDeltaX = deltaX * cosT + deltaY * sinT;
+        const localDeltaY = -deltaX * sinT + deltaY * cosT;
+
+        const isImageCropNode =
+          !isContainer &&
+          isCroppableImageNode(initialNode.type) &&
+          Boolean(initialNode.config?.src);
+        const imgCrop = isImageCropNode ? getEffectiveImageCrop(initialNode) : null;
+
         let nextX = initialNode.x;
         let nextY = initialNode.y;
         let nextW = initialNode.width;
@@ -424,23 +472,20 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
           initialNode.height > 0
         ) {
           const rawW = activeHandle.includes("e")
-            ? initialNode.width + deltaX
-            : initialNode.width - deltaX;
+            ? initialNode.width + localDeltaX
+            : initialNode.width - localDeltaX;
           const rawH = activeHandle.includes("s")
-            ? initialNode.height + deltaY
-            : initialNode.height - deltaY;
-
-          const anchorRight = initialNode.x + initialNode.width;
-          const anchorBottom = initialNode.y + initialNode.height;
+            ? initialNode.height + localDeltaY
+            : initialNode.height - localDeltaY;
 
           const minScale = Math.max(minW / initialNode.width, minH / initialNode.height);
           let maxScale = 12;
-          if (parentNode) {
+          if (parentNode && Math.abs(theta) < 0.001) {
             const availW = activeHandle.includes("w")
-              ? anchorRight
+              ? initialNode.x + initialNode.width
               : Math.max(minW, parentNode.width - initialNode.x);
             const availH = activeHandle.includes("n")
-              ? anchorBottom
+              ? initialNode.y + initialNode.height
               : Math.max(minH, parentNode.height - initialNode.y);
             maxScale = Math.max(
               minScale,
@@ -456,34 +501,48 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
 
           nextW = Math.max(minW, Math.round(initialNode.width * clampedScale));
           nextH = Math.max(minH, Math.round(initialNode.height * clampedScale));
-          nextX = activeHandle.includes("w") ? anchorRight - nextW : initialNode.x;
-          nextY = activeHandle.includes("n") ? anchorBottom - nextH : initialNode.y;
         } else {
-          if (activeHandle.includes("e")) nextW = Math.max(minW, initialNode.width + deltaX);
-          if (activeHandle.includes("s")) nextH = Math.max(minH, initialNode.height + deltaY);
+          if (activeHandle.includes("e")) {
+            const maxW = imgCrop ? Math.max(minW, Math.round(imgCrop.contentWidth + imgCrop.offsetX)) : 4096;
+            nextW = Math.min(maxW, Math.max(minW, initialNode.width + localDeltaX));
+          }
+          if (activeHandle.includes("s")) {
+            const maxH = imgCrop ? Math.max(minH, Math.round(imgCrop.contentHeight + imgCrop.offsetY)) : 4096;
+            nextH = Math.min(maxH, Math.max(minH, initialNode.height + localDeltaY));
+          }
           if (activeHandle.includes("w")) {
-            const nw = Math.max(minW, initialNode.width - deltaX);
-            nextX = initialNode.x + (initialNode.width - nw);
-            nextW = nw;
+            const maxW = imgCrop ? Math.max(minW, Math.round(initialNode.width - imgCrop.offsetX)) : 4096;
+            nextW = Math.min(maxW, Math.max(minW, initialNode.width - localDeltaX));
           }
           if (activeHandle.includes("n")) {
-            const nh = Math.max(minH, initialNode.height - deltaY);
-            nextY = initialNode.y + (initialNode.height - nh);
-            nextH = nh;
+            const maxH = imgCrop ? Math.max(minH, Math.round(initialNode.height - imgCrop.offsetY)) : 4096;
+            nextH = Math.min(maxH, Math.max(minH, initialNode.height - localDeltaY));
           }
+        }
 
-          if (parentNode) {
-            if (nextX < 0) {
-              nextW = Math.max(minW, initialNode.x + initialNode.width);
-              nextX = 0;
-            }
-            if (nextY < 0) {
-              nextH = Math.max(minH, initialNode.y + initialNode.height);
-              nextY = 0;
-            }
-            nextW = Math.min(nextW, Math.max(minW, parentNode.width - nextX));
-            nextH = Math.min(nextH, Math.max(minH, parentNode.height - nextY));
+        // Compute rotated center shift so the opposite edge/corner remains anchored in canvas space
+        const dW = nextW - initialNode.width;
+        const dH = nextH - initialNode.height;
+        const dCenterU = activeHandle.includes("e") ? dW / 2 : activeHandle.includes("w") ? -dW / 2 : 0;
+        const dCenterV = activeHandle.includes("s") ? dH / 2 : activeHandle.includes("n") ? -dH / 2 : 0;
+        const dCenterX = dCenterU * cosT - dCenterV * sinT;
+        const dCenterY = dCenterU * sinT + dCenterV * cosT;
+        const newCenterX = initialNode.x + initialNode.width / 2 + dCenterX;
+        const newCenterY = initialNode.y + initialNode.height / 2 + dCenterY;
+        nextX = newCenterX - nextW / 2;
+        nextY = newCenterY - nextH / 2;
+
+        if (parentNode && Math.abs(theta) < 0.001) {
+          if (nextX < 0) {
+            nextW = Math.max(minW, initialNode.x + initialNode.width);
+            nextX = 0;
           }
+          if (nextY < 0) {
+            nextH = Math.max(minH, initialNode.y + initialNode.height);
+            nextY = 0;
+          }
+          nextW = Math.min(nextW, Math.max(minW, parentNode.width - nextX));
+          nextH = Math.min(nextH, Math.max(minH, parentNode.height - nextY));
         }
 
         didMutateRef.current = true;
@@ -536,10 +595,12 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
       isAncestorLocked,
       isDragging,
       isPanning,
+      isRotating,
       onReplaceNodes,
       onUpdateNode,
       panStart.x,
       panStart.y,
+      rotateOrigin,
       selectedNode,
       zoom,
     ]
@@ -610,6 +671,8 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
     }
     setIsDragging(false);
     setIsPanning(false);
+    setIsRotating(false);
+    setRotateOrigin(null);
     setActiveHandle(null);
     setInitialNode(null);
     setInitialNodes(null);
@@ -618,7 +681,7 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
   }, [doc.nodes, isDragging, onCommitHistory, onReplaceNodes, selectedNode]);
 
   useEffect(() => {
-    if (isDragging || activeHandle || isPanning) {
+    if (isDragging || activeHandle || isPanning || isRotating) {
       window.addEventListener("pointermove", handlePointerMove);
       window.addEventListener("pointerup", handlePointerEnd);
       window.addEventListener("pointercancel", handlePointerEnd);
@@ -628,7 +691,7 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
         window.removeEventListener("pointercancel", handlePointerEnd);
       };
     }
-  }, [activeHandle, handlePointerEnd, handlePointerMove, isDragging, isPanning]);
+  }, [activeHandle, handlePointerEnd, handlePointerMove, isDragging, isPanning, isRotating]);
 
   const handleToggleFullscreen = () => {
     if (typeof window === "undefined") return;
@@ -895,8 +958,8 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
           width: `${node.width}px`,
           height: `${node.height}px`,
           zIndex: node.zIndex,
-          opacity: node.style.opacity ?? 1,
           transform: node.rotation ? `rotate(${node.rotation}deg)` : undefined,
+          transformOrigin: "center center",
           cursor: isPanMode || spacePressed ? "grab" : locked ? "default" : "move",
         }}
         className={`group/node ${doc.preferences.showComponentOutlines && !isSelected
@@ -907,7 +970,23 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
         data-node-type={node.type}
         data-parent-id={node.parentId || ""}
       >
-        {innerRendered}
+        {/* Content layer: isolated opacity & blur so editor chrome/handles never become transparent */}
+        <div
+          className="w-full h-full"
+          style={{
+            opacity: node.style.opacity ?? 1,
+            filter:
+              !isContainer &&
+              !isCroppableImageNode(node.type) &&
+              node.style.blur &&
+              node.style.blur > 0
+                ? `blur(${node.style.blur}px)`
+                : undefined,
+          }}
+          data-testid={`canvas-node-content-${node.id}`}
+        >
+          {innerRendered}
+        </div>
 
         {isSelected && locked && (
           <div
@@ -922,6 +1001,48 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
               }`}
             data-testid={isContainer ? "builder-container-outline" : "builder-child-outline"}
           >
+            {/* Universal Rotation Handle */}
+            {node.type !== "background" && (
+              <div className="absolute -top-7 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                    } catch {}
+                    const nodeEl = (e.currentTarget as HTMLElement).closest(
+                      `[data-testid="canvas-node-${node.id}"]`
+                    ) as HTMLElement | null;
+                    const rect = nodeEl?.getBoundingClientRect();
+                    const cx = rect ? rect.left + rect.width / 2 : e.clientX;
+                    const cy = rect ? rect.top + rect.height / 2 : e.clientY + node.height / 2;
+                    const startPointerAngle =
+                      Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+                    didMutateRef.current = false;
+                    setIsDragging(false);
+                    setActiveHandle(null);
+                    setIsRotating(true);
+                    setRotateOrigin({
+                      cx,
+                      cy,
+                      startPointerAngle,
+                      initialRotation: node.rotation ?? 0,
+                    });
+                    setInitialNode({ ...node });
+                  }}
+                  style={{ transform: `scale(${Math.max(1, Math.min(2.2, 1 / Math.max(0.25, zoom)))})` }}
+                  className="w-5 h-5 rounded-full bg-white text-black border border-black shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing pointer-events-auto hover:scale-110 transition-transform"
+                  title="Drag to rotate (Hold Shift for 15° snap)"
+                  data-testid="builder-rotate-handle"
+                >
+                  <RotateCw size={10} />
+                </div>
+                <div className="w-px h-2.5 bg-white/75" />
+              </div>
+            )}
+
             {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as HandleId[]).map((handle) => {
               const handleScale = Math.max(1, Math.min(2.4, 1 / Math.max(0.25, zoom)));
               const posClass: Record<HandleId, string> = {
@@ -942,6 +1063,9 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
                   onPointerDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    try {
+                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                    } catch {}
                     didMutateRef.current = false;
                     setIsDragging(false);
                     setActiveHandle(handle);
@@ -1021,7 +1145,7 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
             liveData={liveData}
             selectedId={selectedId}
             onSelectNode={(id) => {
-              if (id === null && suppressNextDeselectRef.current) {
+              if (suppressNextDeselectRef.current) {
                 suppressNextDeselectRef.current = false;
                 return;
               }

@@ -450,6 +450,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 zIndex: child.zIndex,
                 opacity: child.style.opacity ?? 1,
                 transform: child.rotation ? `rotate(${child.rotation}deg)` : undefined,
+                transformOrigin: "center center",
               }
             : {
                 position: "relative",
@@ -457,6 +458,8 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 height: `${child.height}px`,
                 zIndex: child.zIndex,
                 opacity: child.style.opacity ?? 1,
+                transform: child.rotation ? `rotate(${child.rotation}deg)` : undefined,
+                transformOrigin: "center center",
               };
 
         return (
@@ -648,6 +651,22 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               opacity: 0.45,
             })
           : undefined;
+        const crop = node.config.imageCrop;
+        const hasValidCrop = Boolean(
+          crop &&
+          Number.isFinite(crop.contentWidth) &&
+          crop.contentWidth > 0 &&
+          Number.isFinite(crop.contentHeight) &&
+          crop.contentHeight > 0
+        );
+        const contentFilter =
+          node.style.blur && node.style.blur > 0
+            ? `blur(${node.style.blur}px)`
+            : undefined;
+        const boxShadow =
+          node.style.shadowBlur && node.style.shadowBlur > 0
+            ? `${node.style.shadowOffsetX ?? 0}px ${node.style.shadowOffsetY ?? 8}px ${node.style.shadowBlur}px ${node.style.shadowColor || "rgba(0,0,0,0.6)"}`
+            : undefined;
         return (
           <div
             className="w-full h-full overflow-hidden bg-[#111116] relative"
@@ -656,6 +675,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
               borderWidth: `${node.style.borderWidth ?? 0}px`,
               borderColor: node.style.borderColor || "#272730",
               borderStyle: node.style.borderStyle || "solid",
+              boxShadow,
             }}
           >
             {src ? (
@@ -663,11 +683,28 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 src={src}
                 alt={node.name}
                 draggable={false}
-                className="w-full h-full select-none pointer-events-none"
-                style={{
-                  objectFit: node.config.fit || "cover",
-                  objectPosition: node.config.objectPosition || "center",
-                }}
+                className={
+                  hasValidCrop
+                    ? "select-none pointer-events-none max-w-none max-h-none"
+                    : "w-full h-full select-none pointer-events-none"
+                }
+                style={
+                  hasValidCrop && crop
+                    ? {
+                        position: "absolute",
+                        left: `${crop.offsetX}px`,
+                        top: `${crop.offsetY}px`,
+                        width: `${crop.contentWidth}px`,
+                        height: `${crop.contentHeight}px`,
+                        objectFit: "fill",
+                        filter: contentFilter,
+                      }
+                    : {
+                        objectFit: node.config.fit || "cover",
+                        objectPosition: node.config.objectPosition || "center",
+                        filter: contentFilter,
+                      }
+                }
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-neutral-500 font-mono text-[10px]">
@@ -741,16 +778,49 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 }}
               >
                 {avatarSrc ? (
-                  <img
-                    src={avatarSrc}
-                    alt={node.name}
-                    draggable={false}
-                    className="w-full h-full select-none pointer-events-none"
-                    style={{
-                      objectFit: node.config.fit || "cover",
-                      objectPosition: node.config.objectPosition || "center",
-                    }}
-                  />
+                  (() => {
+                    const pCrop = node.config.imageCrop;
+                    const hasPCrop = Boolean(
+                      pCrop &&
+                      Number.isFinite(pCrop.contentWidth) &&
+                      pCrop.contentWidth > 0 &&
+                      Number.isFinite(pCrop.contentHeight) &&
+                      pCrop.contentHeight > 0
+                    );
+                    const pFilter =
+                      node.style.blur && node.style.blur > 0
+                        ? `blur(${node.style.blur}px)`
+                        : undefined;
+                    return (
+                      <img
+                        src={avatarSrc}
+                        alt={node.name}
+                        draggable={false}
+                        className={
+                          hasPCrop
+                            ? "select-none pointer-events-none max-w-none max-h-none"
+                            : "w-full h-full select-none pointer-events-none"
+                        }
+                        style={
+                          hasPCrop && pCrop
+                            ? {
+                                position: "absolute",
+                                left: `${pCrop.offsetX}px`,
+                                top: `${pCrop.offsetY}px`,
+                                width: `${pCrop.contentWidth}px`,
+                                height: `${pCrop.contentHeight}px`,
+                                objectFit: "fill",
+                                filter: pFilter,
+                              }
+                            : {
+                                objectFit: node.config.fit || "cover",
+                                objectPosition: node.config.objectPosition || "center",
+                                filter: pFilter,
+                              }
+                        }
+                      />
+                    );
+                  })()
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-xs font-mono text-neutral-500">
                     PFP
@@ -2535,6 +2605,7 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                     zIndex: node.zIndex,
                     opacity: node.style.opacity ?? 1,
                     transform: node.rotation ? `rotate(${node.rotation}deg)` : undefined,
+                    transformOrigin: "center center",
                   }}
                 >
                   {renderNodeInner(node, 1, new Set())}

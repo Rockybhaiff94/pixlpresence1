@@ -24,6 +24,7 @@ import { uploadMediaAsset } from "@/lib/uploadAsset";
 import {
   BuilderCanvasSettings,
   BuilderDeviceMode,
+  BuilderImageCrop,
   BuilderPreferences,
   ProfileBuilderDocument,
 } from "./profileBuilderTypes";
@@ -792,13 +793,54 @@ export const ResetConfirmModal: React.FC<ResetConfirmModalProps> = ({
   );
 };
 
+export interface MediaSelectionMeta {
+  imageCrop?: BuilderImageCrop;
+  naturalWidth?: number;
+  naturalHeight?: number;
+  isAnimated?: boolean;
+}
+
 interface MediaUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
   initialUrl?: string;
   targetSlot?: string;
-  onSelectMedia: (url: string) => void;
+  bannerAspectRatio?: number;
+  bannerTargetWidth?: number;
+  bannerTargetHeight?: number;
+  onSelectMedia: (url: string, meta?: MediaSelectionMeta) => void;
+}
+
+function verifyImageDecodable(url: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    let settled = false;
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        resolve({ width: img.naturalWidth, height: img.naturalHeight });
+      } else {
+        reject(new Error("Image decoded with zero dimensions."));
+      }
+    };
+    const finishErr = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("Selected image could not be decoded. Please choose a valid image file."));
+    };
+    img.onload = () => {
+      if (typeof img.decode === "function") {
+        img.decode().then(finishOk).catch(finishOk);
+      } else {
+        finishOk();
+      }
+    };
+    img.onerror = finishErr;
+    img.src = url;
+  });
 }
 
 export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
@@ -807,9 +849,13 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
   title = "Select or Upload Media",
   initialUrl = "",
   targetSlot = "studio_asset",
+  bannerAspectRatio = 600 / 180,
+  bannerTargetWidth = 600,
+  bannerTargetHeight = 180,
   onSelectMedia,
 }) => {
   const [urlInput, setUrlInput] = useState(initialUrl);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStage, setUploadStage] = useState("");
@@ -819,11 +865,55 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
   const [recentAssets, setRecentAssets] = useState<Array<{ id: string; url: string; fileName: string; isAnimated?: boolean }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const uploadSeqRef = useRef(0);
+
+  // Banner pre-upload cropper state
+  const [bannerCropPending, setBannerCropPending] = useState<{
+    file: File;
+    objectUrl: string;
+    naturalWidth: number;
+    naturalHeight: number;
+    isAnimated: boolean;
+  } | null>(null);
+  const [cropZoom, setCropZoom] = useState(1);
+  const [cropPan, setCropPan] = useState({ x: 0, y: 0 });
+  const cropDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origPanX: number;
+    origPanY: number;
+  } | null>(null);
+
+  const clearBannerPending = useCallback(() => {
+    setBannerCropPending((prev) => {
+      if (prev?.objectUrl) {
+        try {
+          URL.revokeObjectURL(prev.objectUrl);
+        } catch {}
+      }
+      return null;
+    });
+    setCropZoom(1);
+    setCropPan({ x: 0, y: 0 });
+  }, []);
+
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) {
+      setUrlInput(initialUrl || "");
+      setError(null);
+    } else {
+      setBannerCropPending(null);
+      setCropZoom(1);
+      setCropPan({ x: 0, y: 0 });
+    }
+  }
 
   useEffect(() => {
     if (!isOpen) {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      uploadSeqRef.current += 1;
       return;
     }
     let active = true;
@@ -858,12 +948,71 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
     };
-  }, [isOpen]);
+  }, [clearBannerPending, initialUrl, isOpen]);
 
   if (!isOpen) return null;
 
-  const processUploadFile = async (file: File) => {
+  const isVideoSlot =
+    targetSlot === "background_video" || targetSlot === "container_background_video";
+
+  const computeBannerFrameMetrics = (
+    natW: number,
+    natH: number,
+    zoomVal: number,
+    panVal: { x: number; y: number }
+  ) => {
+    const stageW = 380;
+    const stageH = 220;
+    const safeRatio = Math.max(
+      0.5,
+      Math.min(8, bannerAspectRatio || bannerTargetWidth / Math.max(1, bannerTargetHeight))
+    );
+    const frameW = 320;
+    const frameH = Math.max(48, Math.min(180, Math.round(frameW / safeRatio)));
+    const baseScale = Math.max(frameW / Math.max(1, natW), frameH / Math.max(1, natH));
+    const imgW = natW * baseScale * zoomVal;
+    const imgH = natH * baseScale * zoomVal;
+    const maxPanX = Math.max(0, (imgW - frameW) / 2);
+    const maxPanY = Math.max(0, (imgH - frameH) / 2);
+    const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, panVal.x));
+    const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, panVal.y));
+    const frameLeft = (stageW - frameW) / 2;
+    const frameTop = (stageH - frameH) / 2;
+    const imgLeftInStage = stageW / 2 - imgW / 2 + clampedPanX;
+    const imgTopInStage = stageH / 2 - imgH / 2 + clampedPanY;
+
+    // Convert stage crop to target node-local BuilderImageCrop
+    const targetScale = bannerTargetWidth / frameW;
+    const imageCrop: BuilderImageCrop = {
+      contentWidth: Math.max(1, Math.round(imgW * targetScale)),
+      contentHeight: Math.max(1, Math.round(imgH * targetScale)),
+      offsetX: Math.round((imgLeftInStage - frameLeft) * targetScale),
+      offsetY: Math.round((imgTopInStage - frameTop) * targetScale),
+      naturalWidth: natW,
+      naturalHeight: natH,
+      zoom: zoomVal,
+    };
+
+    return {
+      stageW,
+      stageH,
+      frameW,
+      frameH,
+      frameLeft,
+      frameTop,
+      imgW,
+      imgH,
+      clampedPanX,
+      clampedPanY,
+      imgLeftInStage,
+      imgTopInStage,
+      imageCrop,
+    };
+  };
+
+  const processUploadFile = async (file: File, pendingCrop?: BuilderImageCrop) => {
     if (uploading) return;
+    const seq = ++uploadSeqRef.current;
     setError(null);
     setLastSelectedFile(file);
     setUploading(true);
@@ -874,41 +1023,91 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
     abortControllerRef.current = controller;
 
     try {
-      const isVideoSlot =
-        targetSlot === "background_video" || targetSlot === "container_background_video";
       const uploaded = await uploadMediaAsset({
         file,
         targetSlot,
         kind: isVideoSlot ? "video" : "image",
         signal: controller.signal,
         onProgress: (pct, stage) => {
+          if (uploadSeqRef.current !== seq) return;
           setUploadProgress(pct);
           setUploadStage(stage);
         },
       });
 
+      if (uploadSeqRef.current !== seq) return;
+
+      let natW = uploaded.width ?? undefined;
+      let natH = uploaded.height ?? undefined;
+      if (!isVideoSlot) {
+        setUploadStage("Verifying image...");
+        const decoded = await verifyImageDecodable(uploaded.url);
+        if (uploadSeqRef.current !== seq) return;
+        natW = natW || decoded.width;
+        natH = natH || decoded.height;
+      }
+
       setLastSelectedFile(null);
-      onSelectMedia(uploaded.url);
+      clearBannerPending();
+      onSelectMedia(uploaded.url, {
+        imageCrop: pendingCrop,
+        naturalWidth: natW,
+        naturalHeight: natH,
+        isAnimated: uploaded.isAnimated,
+      });
       onClose();
     } catch (err: unknown) {
+      if (uploadSeqRef.current !== seq) return;
       if (err instanceof Error && err.message === "Upload cancelled.") {
         setError(null);
       } else {
         setError(err instanceof Error ? err.message : "Upload failed. Check connection or image size.");
       }
     } finally {
-      abortControllerRef.current = null;
-      setUploading(false);
-      setUploadProgress(0);
-      setUploadStage("");
+      if (uploadSeqRef.current === seq) {
+        abortControllerRef.current = null;
+        setUploading(false);
+        setUploadProgress(0);
+        setUploadStage("");
+      }
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
+  };
+
+  const handleSelectedFile = async (file: File) => {
+    if (uploading) return;
+    setError(null);
+    if (targetSlot === "banner" && !isVideoSlot) {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const dims = await verifyImageDecodable(objectUrl);
+        const isGif = file.type === "image/gif" || file.name.toLowerCase().endsWith(".gif");
+        clearBannerPending();
+        const freshUrl = URL.createObjectURL(file);
+        URL.revokeObjectURL(objectUrl);
+        setBannerCropPending({
+          file,
+          objectUrl: freshUrl,
+          naturalWidth: dims.width,
+          naturalHeight: dims.height,
+          isAnimated: isGif,
+        });
+        setCropZoom(1);
+        setCropPan({ x: 0, y: 0 });
+      } catch (err: unknown) {
+        URL.revokeObjectURL(objectUrl);
+        setError(err instanceof Error ? err.message : "Selected banner image could not be decoded.");
+      }
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    void processUploadFile(file);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    void processUploadFile(file);
+    void handleSelectedFile(file);
   };
 
   const handleDropFile = (e: React.DragEvent<HTMLLabelElement>) => {
@@ -916,7 +1115,7 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
     if (uploading) return;
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      void processUploadFile(file);
+      void handleSelectedFile(file);
     }
   };
 
@@ -934,16 +1133,36 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
     }
   };
 
-  const handleApplyUrl = (e: React.FormEvent) => {
+  const handleApplyUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = sanitizeExternalUrl(urlInput);
     if (!clean) {
       setError("Enter a valid https://, http://, or relative asset URL.");
       return;
     }
+    if (!isVideoSlot) {
+      try {
+        const dims = await verifyImageDecodable(clean);
+        onSelectMedia(clean, { naturalWidth: dims.width, naturalHeight: dims.height });
+        onClose();
+        return;
+      } catch {
+        setError("Could not load image from this URL. Existing image was preserved.");
+        return;
+      }
+    }
     onSelectMedia(clean);
     onClose();
   };
+
+  const m = bannerCropPending
+    ? computeBannerFrameMetrics(
+        bannerCropPending.naturalWidth,
+        bannerCropPending.naturalHeight,
+        cropZoom,
+        cropPan
+      )
+    : null;
 
   return (
     <div
@@ -966,6 +1185,173 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
         </div>
 
         <div className="p-4 space-y-4 text-xs">
+          {bannerCropPending && m ? (
+                <div className="space-y-3" data-testid="banner-crop-preview-stage">
+                  <div className="flex items-center justify-between text-[10px] text-neutral-400">
+                    <span>Drag image to position · {bannerCropPending.isAnimated ? "Animated GIF" : "Static"} ({bannerCropPending.naturalWidth}×{bannerCropPending.naturalHeight})</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCropZoom(1);
+                        setCropPan({ x: 0, y: 0 });
+                      }}
+                      className="text-neutral-300 hover:text-white underline cursor-pointer"
+                      data-testid="banner-crop-reset"
+                    >
+                      Reset
+                    </button>
+                  </div>
+
+                  {/* Cropper Stage */}
+                  <div
+                    className="relative mx-auto rounded-xl overflow-hidden bg-[#07070a] border border-[#282832] select-none cursor-grab active:cursor-grabbing"
+                    style={{ width: `${m.stageW}px`, height: `${m.stageH}px`, maxWidth: "100%" }}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                      cropDragRef.current = {
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        origPanX: m.clampedPanX,
+                        origPanY: m.clampedPanY,
+                      };
+                    }}
+                    onPointerMove={(e) => {
+                      if (!cropDragRef.current) return;
+                      const dx = e.clientX - cropDragRef.current.startX;
+                      const dy = e.clientY - cropDragRef.current.startY;
+                      setCropPan({
+                        x: cropDragRef.current.origPanX + dx,
+                        y: cropDragRef.current.origPanY + dy,
+                      });
+                    }}
+                    onPointerUp={() => {
+                      cropDragRef.current = null;
+                    }}
+                    onPointerCancel={() => {
+                      cropDragRef.current = null;
+                    }}
+                    onWheel={(e) => {
+                      e.preventDefault();
+                      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+                      setCropZoom((z) => Math.max(1, Math.min(3, Math.round((z + delta) * 100) / 100)));
+                    }}
+                  >
+                    <img
+                      src={bannerCropPending.objectUrl}
+                      alt="Banner crop source"
+                      draggable={false}
+                      className="pointer-events-none select-none max-w-none max-h-none"
+                      style={{
+                        position: "absolute",
+                        left: `${m.imgLeftInStage}px`,
+                        top: `${m.imgTopInStage}px`,
+                        width: `${m.imgW}px`,
+                        height: `${m.imgH}px`,
+                      }}
+                    />
+                    {/* Fixed Banner Selection Frame with darkened outside mask */}
+                    <div
+                      className="absolute pointer-events-none border-2 border-white rounded-md"
+                      style={{
+                        left: `${m.frameLeft}px`,
+                        top: `${m.frameTop}px`,
+                        width: `${m.frameW}px`,
+                        height: `${m.frameH}px`,
+                        boxShadow: "0 0 0 9999px rgba(0,0,0,0.62)",
+                      }}
+                      data-testid="banner-crop-frame"
+                    />
+                  </div>
+
+                  {/* Zoom Controls */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCropZoom((z) => Math.max(1, Math.round((z - 0.15) * 100) / 100))}
+                      className="px-2 py-1 rounded bg-[#14141a] border border-[#282832] text-neutral-300 hover:text-white cursor-pointer"
+                      data-testid="banner-crop-zoom-out"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="range"
+                      min={1}
+                      max={3}
+                      step={0.05}
+                      value={cropZoom}
+                      onChange={(e) => setCropZoom(Number(e.target.value))}
+                      className="flex-1 accent-white"
+                      data-testid="banner-crop-zoom-slider"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCropZoom((z) => Math.min(3, Math.round((z + 0.15) * 100) / 100))}
+                      className="px-2 py-1 rounded bg-[#14141a] border border-[#282832] text-neutral-300 hover:text-white cursor-pointer"
+                      data-testid="banner-crop-zoom-in"
+                    >
+                      +
+                    </button>
+                    <span className="text-[10px] text-neutral-400 w-10 text-right">{Math.round(cropZoom * 100)}%</span>
+                  </div>
+
+                  {/* Final Banner Preview */}
+                  <div className="space-y-1">
+                    <span className="text-[9px] text-neutral-500 uppercase">Final Banner Preview</span>
+                    <div
+                      className="relative mx-auto overflow-hidden rounded-lg border border-[#282832] bg-[#111116]"
+                      style={{
+                        width: `${Math.round(m.frameW * 0.75)}px`,
+                        height: `${Math.round(m.frameH * 0.75)}px`,
+                      }}
+                    >
+                      <img
+                        src={bannerCropPending.objectUrl}
+                        alt="Final banner preview"
+                        draggable={false}
+                        className="pointer-events-none select-none max-w-none max-h-none"
+                        style={{
+                          position: "absolute",
+                          left: `${(m.imgLeftInStage - m.frameLeft) * 0.75}px`,
+                          top: `${(m.imgTopInStage - m.frameTop) * 0.75}px`,
+                          width: `${m.imgW * 0.75}px`,
+                          height: `${m.imgH * 0.75}px`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <div className="p-2 rounded bg-red-950/50 border border-red-800/60 text-red-200 text-[11px]">
+                      {error}
+                    </div>
+                  )}
+
+                  {/* Confirm / Cancel */}
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={uploading}
+                      onClick={() => clearBannerPending()}
+                      className="px-3 py-1.5 rounded-lg bg-[#14141a] border border-[#282832] text-neutral-300 hover:text-white cursor-pointer disabled:opacity-50"
+                      data-testid="banner-crop-cancel"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={uploading}
+                      onClick={() => void processUploadFile(bannerCropPending.file, m.imageCrop)}
+                      className="px-3.5 py-1.5 rounded-lg bg-white text-black font-bold hover:bg-neutral-200 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                      data-testid="banner-crop-confirm"
+                    >
+                      {uploading ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                      <span>{uploading ? (uploadStage || "Uploading...") : "Confirm & Save"}</span>
+                    </button>
+                  </div>
+                </div>
+          ) : (
+            <>
           {/* Upload via Pixel.gg Image Host */}
           <label
             onDragOver={(e) => e.preventDefault()}
@@ -1117,6 +1503,8 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
               <ImageIcon size={12} />
               <span>{assetsError || "Uploaded assets appear here for reuse across embeds."}</span>
             </div>
+          )}
+            </>
           )}
         </div>
       </div>
