@@ -526,13 +526,16 @@ export function applyLeafNodeResize(
   const isHorizontalSide = handle === "e" || handle === "w";
   const isVerticalSide = handle === "n" || handle === "s";
   const isImageNode = isCroppableImageNode(initialNode.type) && Boolean(initialNode.config.src);
+  const preserveAspectRatio = isCroppableImageNode(initialNode.type)
+    ? initialNode.aspectRatioLocked !== false
+    : Boolean(initialNode.aspectRatioLocked);
 
-  if (isImageNode && (isHorizontalSide || isVerticalSide)) {
+  if (isImageNode && !preserveAspectRatio && (isHorizontalSide || isVerticalSide)) {
     const baseCrop = getEffectiveImageCrop(initialNode);
     const nextW = Math.max(1, Math.round(targetRect.width));
     const nextH = Math.max(1, Math.round(targetRect.height));
 
-    if (isHorizontalSide) {
+    if (isHorizontalSide && !preserveAspectRatio) {
       const deltaW = nextW - initialNode.width;
       const nextOffsetX =
         handle === "w"
@@ -575,7 +578,7 @@ export function applyLeafNodeResize(
     };
   }
 
-  if (isHorizontalSide) {
+  if (isHorizontalSide && !preserveAspectRatio) {
     const nextW = Math.round(targetRect.width);
     const deltaW = nextW - initialNode.width;
     const initPadL =
@@ -604,7 +607,7 @@ export function applyLeafNodeResize(
     };
   }
 
-  if (isVerticalSide) {
+  if (isVerticalSide && !preserveAspectRatio) {
     const nextH = Math.round(targetRect.height);
     const deltaH = nextH - initialNode.height;
     const initPadT =
@@ -633,7 +636,7 @@ export function applyLeafNodeResize(
     };
   }
 
-  if (!isCorner) {
+  if (!isCorner && !preserveAspectRatio) {
     return {
       x: Math.round(targetRect.x),
       y: Math.round(targetRect.y),
@@ -644,8 +647,13 @@ export function applyLeafNodeResize(
 
   const scaleX = targetRect.width / Math.max(1, initialNode.width);
   const scaleY = targetRect.height / Math.max(1, initialNode.height);
-  const scale =
-    Math.abs(scaleX - 1) >= Math.abs(scaleY - 1) ? scaleX : scaleY;
+  const scale = isHorizontalSide
+    ? scaleX
+    : isVerticalSide
+      ? scaleY
+      : Math.abs(scaleX - 1) >= Math.abs(scaleY - 1)
+        ? scaleX
+        : scaleY;
 
   const nextStyle = scaleStyleProps(initialNode.style, scale);
   const baseFont = initialNode.config.fontSize ?? getDefaultBaseFontSize(initialNode.type);

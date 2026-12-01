@@ -179,6 +179,7 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
     bannerAspectRatio?: number;
     bannerTargetWidth?: number;
     bannerTargetHeight?: number;
+    editBannerConfig?: { src: string; imageCrop?: import("./profileBuilderTypes").BuilderImageCrop } | null;
     onApply: (url: string, meta?: MediaSelectionMeta) => void;
   } | null>(null);
   const [badgeInventory, setBadgeInventory] = useState<BadgeInventoryItem[]>([]);
@@ -2114,6 +2115,31 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
                   }),
               });
             }}
+            onEditBanner={(bannerNode) => {
+              if (!bannerNode.config?.src) return;
+              setMediaModalState({
+                open: true,
+                title: `Edit ${bannerNode.name}`,
+                initialUrl: bannerNode.config.src,
+                targetSlot: "banner",
+                bannerAspectRatio:
+                  bannerNode.height > 0 ? bannerNode.width / bannerNode.height : 600 / 180,
+                bannerTargetWidth: bannerNode.width,
+                bannerTargetHeight: bannerNode.height,
+                editBannerConfig: {
+                  src: bannerNode.config.src,
+                  imageCrop: bannerNode.config.imageCrop,
+                },
+                onApply: (url, meta) =>
+                  handleUpdateNode(bannerNode.id, {
+                    config: {
+                      ...bannerNode.config,
+                      src: url,
+                      imageCrop: meta?.imageCrop,
+                    },
+                  }),
+              });
+            }}
             onOpenLivePreview={() => setPreviewModalState({ open: true, mode: "draft" })}
           />
         </div>
@@ -2157,6 +2183,7 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
               bannerAspectRatio: options?.bannerAspectRatio,
               bannerTargetWidth: options?.bannerTargetWidth,
               bannerTargetHeight: options?.bannerTargetHeight,
+              editBannerConfig: options?.editBannerConfig ?? null,
               onApply: cb,
             })
           }
@@ -2347,6 +2374,7 @@ export const ProfileBuilderStudio: React.FC<ProfileBuilderStudioProps> = ({ chil
           bannerAspectRatio={mediaModalState.bannerAspectRatio}
           bannerTargetWidth={mediaModalState.bannerTargetWidth}
           bannerTargetHeight={mediaModalState.bannerTargetHeight}
+          editBannerConfig={mediaModalState.editBannerConfig}
           onSelectMedia={mediaModalState.onApply}
         />
       )}

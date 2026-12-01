@@ -673,7 +673,7 @@ export function createNodeFromRegistry(
     zIndex: nextZ,
     visible: true,
     locked: false,
-    aspectRatioLocked: type === "profile-image",
+    aspectRatioLocked: type === "profile-image" || type === "image" || type === "banner-image",
     style: {
       opacity: 1,
       backgroundType: type === "embed" || type === "nested-embed" ? "solid" : "transparent",

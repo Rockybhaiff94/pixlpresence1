@@ -400,6 +400,11 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
             : node.responsive.galleryColumns?.desktop ?? node.config.galleryColumns ?? 3
         : 1;
 
+      const surfaceOpacity = Math.max(0, Math.min(1, node.style.backgroundOpacity ?? 0.92));
+      const isMediaBg =
+        (node.style.backgroundType === "image" && Boolean(node.style.backgroundImage)) ||
+        (node.style.backgroundType === "video" && Boolean(node.style.backgroundVideo));
+
       const gradientBgImage =
         node.style.backgroundType === "gradient"
           ? compileGradientLayersCss(
@@ -408,19 +413,20 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
                 colorA: node.style.backgroundColor || "#0d0d12",
                 colorB: node.style.backgroundGradientTo || "#1a1a28",
                 angle: node.style.backgroundGradientAngle ?? 135,
-                opacity: node.style.backgroundOpacity ?? 0.92,
+                opacity: surfaceOpacity,
               },
-              node.style.backgroundOpacity ?? 0.92
+              surfaceOpacity
             )
           : undefined;
-      const bgFill =
-        node.style.backgroundType === "gradient"
+      const bgFill = isMediaBg
+        ? "transparent"
+        : node.style.backgroundType === "gradient"
           ? gradientBgImage || "transparent"
           : node.style.backgroundType === "transparent"
             ? "transparent"
             : hexToRgbaSafe(
                 node.style.backgroundColor || "#0d0d11",
-                node.style.backgroundOpacity ?? 0.92
+                surfaceOpacity
               );
 
       const boxShadow =
@@ -477,33 +483,87 @@ export const ProfileBuilderRenderer: React.FC<ProfileBuilderRendererProps> = ({
           ? node.style.backgroundVideo.trim()
           : "";
 
-      const renderContainerVideoBg = () =>
-        containerBgVideo ? (
-          <video
-            key={containerBgVideo}
-            src={containerBgVideo}
-            autoPlay
-            loop
-            muted={node.style.backgroundVideoMuted !== false}
-            playsInline
-            data-testid={`container-bg-video-${node.id}`}
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-0"
-          />
-        ) : null;
+      const containerBgImage =
+        node.style.backgroundType === "image" &&
+        typeof node.style.backgroundImage === "string" &&
+        node.style.backgroundImage.trim()
+          ? node.style.backgroundImage.trim()
+          : "";
+
+      const manualBlur = Math.max(0, node.style.blur ?? 0);
+      const mediaOpacity = 0.12 + 0.88 * surfaceOpacity;
+      const mediaBlur = Math.max(manualBlur, Math.round((1 - surfaceOpacity) * 28 * 10) / 10);
+      const surfaceGlassBlur =
+        !isMediaBg &&
+        (node.style.backgroundType === "solid" ||
+          node.style.backgroundType === "gradient" ||
+          !node.style.backgroundType)
+          ? Math.max(manualBlur, Math.round((1 - surfaceOpacity) * 20))
+          : manualBlur;
+
+      const renderContainerVideoBg = () => {
+        if (containerBgVideo) {
+          return (
+            <div
+              className="absolute inset-0 overflow-hidden pointer-events-none select-none z-0"
+              data-testid={`container-bg-media-layer-${node.id}`}
+            >
+              <video
+                key={containerBgVideo}
+                src={containerBgVideo}
+                autoPlay
+                loop
+                muted={node.style.backgroundVideoMuted !== false}
+                playsInline
+                data-testid={`container-bg-video-${node.id}`}
+                className="w-full h-full object-cover pointer-events-none select-none"
+                style={{
+                  opacity: mediaOpacity,
+                  filter: mediaBlur > 0 ? `blur(${mediaBlur}px)` : undefined,
+                  transform: mediaBlur > 0 ? "scale(1.06)" : undefined,
+                }}
+              />
+            </div>
+          );
+        }
+        if (containerBgImage) {
+          return (
+            <div
+              className="absolute inset-0 overflow-hidden pointer-events-none select-none z-0"
+              data-testid={`container-bg-media-layer-${node.id}`}
+            >
+              <img
+                src={containerBgImage}
+                alt=""
+                draggable={false}
+                data-testid={`container-bg-image-${node.id}`}
+                className="w-full h-full pointer-events-none select-none"
+                style={{
+                  objectFit:
+                    node.style.backgroundSize === "contain"
+                      ? "contain"
+                      : node.style.backgroundSize === "auto"
+                        ? "none"
+                        : "cover",
+                  objectPosition: node.style.backgroundPosition || "center",
+                  opacity: mediaOpacity,
+                  filter: mediaBlur > 0 ? `blur(${mediaBlur}px)` : undefined,
+                  transform: mediaBlur > 0 ? "scale(1.06)" : undefined,
+                }}
+              />
+            </div>
+          );
+        }
+        return null;
+      };
 
       const containerSurfaceStyle: React.CSSProperties = {
         background: bgFill,
-        backgroundImage:
-          node.style.backgroundType === "image" && node.style.backgroundImage
-            ? `url("${node.style.backgroundImage}")`
-            : undefined,
-        backgroundSize: node.style.backgroundSize || "cover",
-        backgroundPosition: node.style.backgroundPosition || "center",
         borderWidth: `${node.style.borderWidth ?? 1}px`,
         borderStyle: node.style.borderStyle || "solid",
         borderColor: node.style.borderColor || "#282830",
         borderRadius: `${node.style.borderRadius ?? 16}px`,
-        backdropFilter: node.style.blur ? `blur(${node.style.blur}px)` : undefined,
+        backdropFilter: surfaceGlassBlur > 0 ? `blur(${surfaceGlassBlur}px)` : undefined,
         boxShadow,
         overflow: node.style.overflow || "hidden",
         padding: `${padding}px`,

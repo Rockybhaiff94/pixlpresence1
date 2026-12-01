@@ -89,6 +89,7 @@ interface SecondaryDockPanelSystemProps {
       bannerAspectRatio?: number;
       bannerTargetWidth?: number;
       bannerTargetHeight?: number;
+      editBannerConfig?: { src: string; imageCrop?: import("./profileBuilderTypes").BuilderImageCrop } | null;
     }
   ) => void;
   badgeInventory?: import("./badgeCatalog").BadgeInventoryItem[];

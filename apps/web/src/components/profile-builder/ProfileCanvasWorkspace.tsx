@@ -9,6 +9,7 @@ import {
   Lock,
   Maximize2,
   Minimize2,
+  Pencil,
   Plus,
   RotateCw,
   Scan,
@@ -88,6 +89,7 @@ interface ProfileCanvasWorkspaceProps {
     y?: number
   ) => void;
   onQuickAddGalleryImage: (galleryId: string) => void;
+  onEditBanner?: (node: BuilderNode) => void;
   onOpenLivePreview?: () => void;
   onUpdateCanvas?: (updates: Partial<BuilderCanvasSettings>) => void;
   activeGradientLayerId?: string | null;
@@ -113,6 +115,7 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
   onInsertChild,
   onDropComponent,
   onQuickAddGalleryImage,
+  onEditBanner,
   onOpenLivePreview,
   onUpdateCanvas,
   activeGradientLayerId,
@@ -465,40 +468,64 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
         let nextW = initialNode.width;
         let nextH = initialNode.height;
 
-        if (
-          isCorner &&
-          (!isContainer ? !e.altKey : e.shiftKey || initialNode.aspectRatioLocked) &&
+        const isAspectLocked = isCroppableImageNode(initialNode.type)
+          ? initialNode.aspectRatioLocked !== false
+          : Boolean(initialNode.aspectRatioLocked);
+        const shouldPreserveAspect =
           initialNode.width > 0 &&
-          initialNode.height > 0
-        ) {
-          const rawW = activeHandle.includes("e")
-            ? initialNode.width + localDeltaX
-            : initialNode.width - localDeltaX;
-          const rawH = activeHandle.includes("s")
-            ? initialNode.height + localDeltaY
-            : initialNode.height - localDeltaY;
+          initialNode.height > 0 &&
+          (isCorner
+            ? !isContainer
+              ? !e.altKey
+              : e.shiftKey || isAspectLocked
+            : isAspectLocked || (isContainer && e.shiftKey));
 
+        if (shouldPreserveAspect) {
           const minScale = Math.max(minW / initialNode.width, minH / initialNode.height);
           let maxScale = 12;
           if (parentNode && Math.abs(theta) < 0.001) {
-            const availW = activeHandle.includes("w")
-              ? initialNode.x + initialNode.width
-              : Math.max(minW, parentNode.width - initialNode.x);
-            const availH = activeHandle.includes("n")
-              ? initialNode.y + initialNode.height
-              : Math.max(minH, parentNode.height - initialNode.y);
+            const availW = isCorner || activeHandle === "w" || activeHandle === "e"
+              ? activeHandle.includes("w")
+                ? initialNode.x + initialNode.width
+                : Math.max(minW, parentNode.width - initialNode.x)
+              : Math.max(minW, parentNode.width);
+            const availH = isCorner || activeHandle === "n" || activeHandle === "s"
+              ? activeHandle.includes("n")
+                ? initialNode.y + initialNode.height
+                : Math.max(minH, parentNode.height - initialNode.y)
+              : Math.max(minH, parentNode.height);
             maxScale = Math.max(
               minScale,
               Math.min(availW / initialNode.width, availH / initialNode.height)
             );
           }
 
-          const ratioW = rawW / initialNode.width;
-          const ratioH = rawH / initialNode.height;
-          const desiredScale =
-            Math.abs(ratioW - 1) >= Math.abs(ratioH - 1) ? ratioW : ratioH;
-          const clampedScale = Math.max(minScale, Math.min(maxScale, desiredScale));
+          let desiredScale = 1;
+          if (isCorner) {
+            const rawW = activeHandle.includes("e")
+              ? initialNode.width + localDeltaX
+              : initialNode.width - localDeltaX;
+            const rawH = activeHandle.includes("s")
+              ? initialNode.height + localDeltaY
+              : initialNode.height - localDeltaY;
+            const ratioW = rawW / initialNode.width;
+            const ratioH = rawH / initialNode.height;
+            desiredScale = Math.abs(ratioW - 1) >= Math.abs(ratioH - 1) ? ratioW : ratioH;
+          } else if (activeHandle === "e" || activeHandle === "w") {
+            const rawW =
+              activeHandle === "e"
+                ? initialNode.width + localDeltaX
+                : initialNode.width - localDeltaX;
+            desiredScale = rawW / initialNode.width;
+          } else {
+            const rawH =
+              activeHandle === "s"
+                ? initialNode.height + localDeltaY
+                : initialNode.height - localDeltaY;
+            desiredScale = rawH / initialNode.height;
+          }
 
+          const clampedScale = Math.max(minScale, Math.min(maxScale, desiredScale));
           nextW = Math.max(minW, Math.round(initialNode.width * clampedScale));
           nextH = Math.max(minH, Math.round(initialNode.height * clampedScale));
         } else {
@@ -532,7 +559,7 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
         nextX = newCenterX - nextW / 2;
         nextY = newCenterY - nextH / 2;
 
-        if (parentNode && Math.abs(theta) < 0.001) {
+        if (parentNode && Math.abs(theta) < 0.001 && !shouldPreserveAspect) {
           if (nextX < 0) {
             nextW = Math.max(minW, initialNode.x + initialNode.width);
             nextX = 0;
@@ -855,12 +882,13 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
     let baseTop = eTop - gap - tbH;
     let placement: "top" | "bottom" | "right" | "left" = "top";
 
+    const bottomGap = 48;
     if (eTop - gap - tbH >= pad) {
       placement = "top";
       baseTop = eTop - gap - tbH;
-    } else if (eTop + eH + gap + tbH <= workspaceSize.height - pad) {
+    } else if (eTop + eH + bottomGap + tbH <= workspaceSize.height - pad) {
       placement = "bottom";
-      baseTop = eTop + eH + gap;
+      baseTop = eTop + eH + bottomGap;
     } else if (eLeft + eW + gap + tbW <= workspaceSize.width - pad) {
       placement = "right";
       baseLeft = eLeft + eW + gap;
@@ -987,100 +1015,6 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
         >
           {innerRendered}
         </div>
-
-        {isSelected && locked && (
-          <div
-            className="absolute -inset-0.5 border border-dashed border-amber-400/80 pointer-events-none z-50 rounded-sm"
-            data-testid="builder-locked-outline"
-          />
-        )}
-
-        {isSelected && !locked && (
-          <div
-            className={`absolute -inset-0.5 border pointer-events-none z-50 ${isContainer ? "border-[#d71920]" : "border-white"
-              }`}
-            data-testid={isContainer ? "builder-container-outline" : "builder-child-outline"}
-          >
-            {/* Universal Rotation Handle */}
-            {node.type !== "background" && (
-              <div className="absolute -top-7 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    try {
-                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                    } catch {}
-                    const nodeEl = (e.currentTarget as HTMLElement).closest(
-                      `[data-testid="canvas-node-${node.id}"]`
-                    ) as HTMLElement | null;
-                    const rect = nodeEl?.getBoundingClientRect();
-                    const cx = rect ? rect.left + rect.width / 2 : e.clientX;
-                    const cy = rect ? rect.top + rect.height / 2 : e.clientY + node.height / 2;
-                    const startPointerAngle =
-                      Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
-                    didMutateRef.current = false;
-                    setIsDragging(false);
-                    setActiveHandle(null);
-                    setIsRotating(true);
-                    setRotateOrigin({
-                      cx,
-                      cy,
-                      startPointerAngle,
-                      initialRotation: node.rotation ?? 0,
-                    });
-                    setInitialNode({ ...node });
-                  }}
-                  style={{ transform: `scale(${Math.max(1, Math.min(2.2, 1 / Math.max(0.25, zoom)))})` }}
-                  className="w-5 h-5 rounded-full bg-white text-black border border-black shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing pointer-events-auto hover:scale-110 transition-transform"
-                  title="Drag to rotate (Hold Shift for 15° snap)"
-                  data-testid="builder-rotate-handle"
-                >
-                  <RotateCw size={10} />
-                </div>
-                <div className="w-px h-2.5 bg-white/75" />
-              </div>
-            )}
-
-            {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as HandleId[]).map((handle) => {
-              const handleScale = Math.max(1, Math.min(2.4, 1 / Math.max(0.25, zoom)));
-              const posClass: Record<HandleId, string> = {
-                nw: "-top-1.5 -left-1.5 cursor-nwse-resize",
-                n: "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize",
-                ne: "-top-1.5 -right-1.5 cursor-nesw-resize",
-                e: "top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize",
-                se: "-bottom-1.5 -right-1.5 cursor-nwse-resize",
-                s: "-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize",
-                sw: "-bottom-1.5 -left-1.5 cursor-nesw-resize",
-                w: "top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize",
-              };
-
-              return (
-                <div
-                  key={handle}
-                  onClick={(e) => e.stopPropagation()}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    try {
-                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                    } catch {}
-                    didMutateRef.current = false;
-                    setIsDragging(false);
-                    setActiveHandle(handle);
-                    setDragStart({ x: e.clientX, y: e.clientY });
-                    setInitialNode({ ...node });
-                    setInitialNodes(JSON.parse(JSON.stringify(doc.nodes)));
-                  }}
-                  style={{ transform: `scale(${handleScale})` }}
-                  className={`absolute w-3 h-3 rounded-[2px] bg-white border border-black shadow pointer-events-auto ${posClass[handle]}`}
-                  data-testid={`builder-handle-${handle}`}
-                />
-              );
-            })}
-          </div>
-        )}
       </div>
     );
   };
@@ -1170,6 +1104,137 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
                 data-testid="builder-snap-guide-y"
               />
             )}
+
+            {/* Top-Level Editor Selection Chrome & Handles (Always above all nodes & isolated from node opacity/zIndex) */}
+            {selectedNode && selectedNode.visible && selectedNode.type !== "background" && (() => {
+              const abs = getAbsoluteNodeRect(selectedNode, doc.nodes);
+              const selLocked = selectedNode.locked || isAncestorLocked(selectedNode);
+              const selIsContainer = isContainerType(selectedNode.type);
+              const handleScale = Math.max(1, Math.min(2.4, 1 / Math.max(0.25, zoom)));
+              const rotScale = Math.max(1, Math.min(2.2, 1 / Math.max(0.25, zoom)));
+
+              return (
+                <div
+                  style={{
+                    position: "absolute",
+                    left: `${abs.x}px`,
+                    top: `${abs.y}px`,
+                    width: `${abs.width}px`,
+                    height: `${abs.height}px`,
+                    transform: selectedNode.rotation ? `rotate(${selectedNode.rotation}deg)` : undefined,
+                    transformOrigin: "center center",
+                    zIndex: 200,
+                    pointerEvents: "none",
+                  }}
+                  data-testid="builder-selection-overlay"
+                >
+                  {selLocked ? (
+                    <div
+                      className="absolute -inset-0.5 border border-dashed border-amber-400/80 pointer-events-none rounded-sm"
+                      data-testid="builder-locked-outline"
+                    />
+                  ) : (
+                    <div
+                      className={`absolute -inset-0.5 border pointer-events-none ${
+                        selIsContainer ? "border-[#d71920]" : "border-white"
+                      }`}
+                      data-testid={selIsContainer ? "builder-container-outline" : "builder-child-outline"}
+                    >
+                      {/* Bottom Rotation Handle */}
+                      <div
+                        className="absolute flex flex-col items-center pointer-events-none"
+                        style={{
+                          top: "100%",
+                          left: "50%",
+                          transform: `translate(-50%, 0) scale(${rotScale})`,
+                          transformOrigin: "top center",
+                        }}
+                      >
+                        <div className="w-px h-4 bg-white/75" />
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            try {
+                              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                            } catch {}
+                            const nodeEl = window.document.querySelector(
+                              `[data-testid="canvas-node-${selectedNode.id}"]`
+                            ) as HTMLElement | null;
+                            const rect = nodeEl?.getBoundingClientRect();
+                            const cx = rect ? rect.left + rect.width / 2 : e.clientX;
+                            const cy = rect ? rect.top + rect.height / 2 : e.clientY - selectedNode.height / 2;
+                            const startPointerAngle =
+                              Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+                            didMutateRef.current = false;
+                            setIsDragging(false);
+                            setActiveHandle(null);
+                            setIsRotating(true);
+                            setRotateOrigin({
+                              cx,
+                              cy,
+                              startPointerAngle,
+                              initialRotation: selectedNode.rotation ?? 0,
+                            });
+                            setInitialNode({ ...selectedNode });
+                          }}
+                          className="relative w-5 h-5 rounded-full bg-white text-black border border-black shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing pointer-events-auto hover:scale-110 transition-transform before:content-[''] before:absolute before:-inset-1.5"
+                          title="Drag to rotate (Hold Shift for 15° snap)"
+                          data-testid="builder-rotate-handle"
+                        >
+                          <RotateCw size={10} />
+                        </div>
+                      </div>
+
+                      {/* 8 Equal, Centered Resize Handles */}
+                      {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as HandleId[]).map((handle) => {
+                        const posStyle: Record<HandleId, { left: string; top: string; cursor: string }> = {
+                          nw: { left: "0%", top: "0%", cursor: "nwse-resize" },
+                          n: { left: "50%", top: "0%", cursor: "ns-resize" },
+                          ne: { left: "100%", top: "0%", cursor: "nesw-resize" },
+                          e: { left: "100%", top: "50%", cursor: "ew-resize" },
+                          se: { left: "100%", top: "100%", cursor: "nwse-resize" },
+                          s: { left: "50%", top: "100%", cursor: "ns-resize" },
+                          sw: { left: "0%", top: "100%", cursor: "nesw-resize" },
+                          w: { left: "0%", top: "50%", cursor: "ew-resize" },
+                        };
+                        const p = posStyle[handle];
+
+                        return (
+                          <div
+                            key={handle}
+                            onClick={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              try {
+                                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                              } catch {}
+                              didMutateRef.current = false;
+                              setIsDragging(false);
+                              setActiveHandle(handle);
+                              setDragStart({ x: e.clientX, y: e.clientY });
+                              setInitialNode({ ...selectedNode });
+                              setInitialNodes(JSON.parse(JSON.stringify(doc.nodes)));
+                            }}
+                            style={{
+                              left: p.left,
+                              top: p.top,
+                              cursor: p.cursor,
+                              transform: `translate(-50%, -50%) scale(${handleScale})`,
+                              transformOrigin: "center center",
+                            }}
+                            className="absolute w-3 h-3 rounded-[2px] bg-white border border-black shadow pointer-events-auto before:content-[''] before:absolute before:-inset-1.5"
+                            data-testid={`builder-handle-${handle}`}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Editor-only Universal Gradient Direction Controller (simple line + 2 endpoints) */}
             {(() => {
@@ -1469,6 +1534,23 @@ export const ProfileCanvasWorkspace: React.FC<ProfileCanvasWorkspaceProps> = ({
 
                 return (
                   <>
+                    {selectedNode.type === "banner-image" &&
+                      Boolean(selectedNode.config?.src) &&
+                      !selectedNode.locked &&
+                      onEditBanner && (
+                        <button
+                          type="button"
+                          onClick={() => onEditBanner(selectedNode)}
+                          title="Edit Banner Crop & Position"
+                          aria-label="Edit Banner"
+                          className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer mr-0.5"
+                          data-testid="ft-banner-edit-btn"
+                        >
+                          <Pencil size={11} />
+                          <span>Edit</span>
+                        </button>
+                      )}
+
                     <button
                       type="button"
                       onClick={() => onDuplicateNode(selectedNode.id)}

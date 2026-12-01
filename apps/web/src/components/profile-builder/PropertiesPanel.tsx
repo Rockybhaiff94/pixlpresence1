@@ -109,6 +109,7 @@ interface PropertiesPanelProps {
       bannerAspectRatio?: number;
       bannerTargetWidth?: number;
       bannerTargetHeight?: number;
+      editBannerConfig?: { src: string; imageCrop?: import("./profileBuilderTypes").BuilderImageCrop } | null;
     }
   ) => void;
   badgeInventory?: BadgeInventoryItem[];
@@ -883,18 +884,36 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
         <button
           type="button"
-          onClick={() =>
-            onUpdateNode(selectedNode.id, { aspectRatioLocked: !selectedNode.aspectRatioLocked })
-          }
+          onClick={() => {
+            const curLocked =
+              selectedNode.type === "image" ||
+              selectedNode.type === "banner-image" ||
+              selectedNode.type === "profile-image"
+                ? selectedNode.aspectRatioLocked !== false
+                : Boolean(selectedNode.aspectRatioLocked);
+            onUpdateNode(selectedNode.id, { aspectRatioLocked: !curLocked });
+          }}
           className={`w-full px-2.5 py-1.5 rounded-lg border text-[10px] flex items-center justify-between cursor-pointer ${
-            selectedNode.aspectRatioLocked
+            (selectedNode.type === "image" ||
+            selectedNode.type === "banner-image" ||
+            selectedNode.type === "profile-image"
+              ? selectedNode.aspectRatioLocked !== false
+              : Boolean(selectedNode.aspectRatioLocked))
               ? "bg-[#191922] border-white/30 text-white"
               : "bg-[#121217] border-[#24242d] text-neutral-400"
           }`}
           data-testid="prop-aspect-lock"
         >
           <span>Aspect Ratio Lock</span>
-          {selectedNode.aspectRatioLocked ? <Lock size={11} /> : <Unlock size={11} />}
+          {(selectedNode.type === "image" ||
+          selectedNode.type === "banner-image" ||
+          selectedNode.type === "profile-image"
+            ? selectedNode.aspectRatioLocked !== false
+            : Boolean(selectedNode.aspectRatioLocked)) ? (
+            <Lock size={11} />
+          ) : (
+            <Unlock size={11} />
+          )}
         </button>
       </SectionGroup>
 
@@ -1084,6 +1103,38 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
             >
               Replace
             </button>
+            {selectedNode.type === "banner-image" && Boolean(selectedNode.config.src) && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenMediaPicker(
+                    (url, meta) => {
+                      patchConfig({
+                        src: url,
+                        imageCrop: meta?.imageCrop,
+                      });
+                    },
+                    `Edit ${selectedNode.name}`,
+                    selectedNode.config.src,
+                    "banner",
+                    {
+                      bannerAspectRatio:
+                        selectedNode.height > 0 ? selectedNode.width / selectedNode.height : 600 / 180,
+                      bannerTargetWidth: selectedNode.width,
+                      bannerTargetHeight: selectedNode.height,
+                      editBannerConfig: {
+                        src: selectedNode.config.src || "",
+                        imageCrop: selectedNode.config.imageCrop,
+                      },
+                    }
+                  )
+                }
+                className="px-2.5 py-1.5 rounded bg-white text-black font-bold hover:bg-neutral-200 cursor-pointer"
+                data-testid="prop-banner-edit-btn"
+              >
+                Edit
+              </button>
+            )}
             <button
               type="button"
               onClick={() => patchConfig({ src: "" })}
@@ -3510,21 +3561,6 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               />
             </div>
           )}
-          <div>
-            <div className="flex justify-between text-[9px] text-neutral-500 mb-1">
-              <span>SURFACE OPACITY</span>
-              <span>{Math.round((selectedNode.style.backgroundOpacity ?? 0.92) * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              disabled={isFreeRpcParentLocked}
-              min={0}
-              max={100}
-              value={Math.round((selectedNode.style.backgroundOpacity ?? 0.92) * 100)}
-              onChange={(e) => patchStyle({ backgroundOpacity: Number(e.target.value) / 100 })}
-              className="w-full accent-white disabled:opacity-40"
-            />
-          </div>
         </SectionGroup>
       )}
 
@@ -3636,6 +3672,29 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
       {/* Effects */}
       <SectionGroup title="Effects" defaultOpen={false}>
+        {(isContainer || selectedNode.type === "shape") && (() => {
+          const bgType = selectedNode.style.backgroundType || "solid";
+          const isMediaMode = isContainer && (bgType === "image" || bgType === "video");
+          const surfaceVal = Math.round((selectedNode.style.backgroundOpacity ?? 0.92) * 100);
+          return (
+            <div>
+              <div className="flex justify-between text-[9px] text-neutral-500 mb-1">
+                <span>{isMediaMode ? "SURFACE OPACITY (MEDIA BLUR)" : "SURFACE OPACITY"}</span>
+                <span>{surfaceVal}%</span>
+              </div>
+              <input
+                type="range"
+                disabled={isFreeRpcParentLocked}
+                min={0}
+                max={100}
+                value={surfaceVal}
+                onChange={(e) => patchStyle({ backgroundOpacity: Number(e.target.value) / 100 })}
+                className="w-full accent-white disabled:opacity-40"
+                data-testid="prop-surface-opacity-slider"
+              />
+            </div>
+          );
+        })()}
         <div>
           <div className="flex justify-between text-[9px] text-neutral-500 mb-1">
             <span>ELEMENT OPACITY</span>

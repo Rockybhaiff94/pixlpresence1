@@ -809,6 +809,7 @@ interface MediaUploadModalProps {
   bannerAspectRatio?: number;
   bannerTargetWidth?: number;
   bannerTargetHeight?: number;
+  editBannerConfig?: { src: string; imageCrop?: BuilderImageCrop } | null;
   onSelectMedia: (url: string, meta?: MediaSelectionMeta) => void;
 }
 
@@ -852,6 +853,7 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
   bannerAspectRatio = 600 / 180,
   bannerTargetWidth = 600,
   bannerTargetHeight = 180,
+  editBannerConfig = null,
   onSelectMedia,
 }) => {
   const [urlInput, setUrlInput] = useState(initialUrl);
@@ -867,9 +869,9 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
   const abortControllerRef = useRef<AbortController | null>(null);
   const uploadSeqRef = useRef(0);
 
-  // Banner pre-upload cropper state
+  // Banner pre-upload / edit cropper state
   const [bannerCropPending, setBannerCropPending] = useState<{
-    file: File;
+    file: File | null;
     objectUrl: string;
     naturalWidth: number;
     naturalHeight: number;
@@ -886,7 +888,7 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
 
   const clearBannerPending = useCallback(() => {
     setBannerCropPending((prev) => {
-      if (prev?.objectUrl) {
+      if (prev?.file && prev?.objectUrl) {
         try {
           URL.revokeObjectURL(prev.objectUrl);
         } catch {}
@@ -917,6 +919,43 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
       return;
     }
     let active = true;
+    if (editBannerConfig?.src) {
+      verifyImageDecodable(editBannerConfig.src)
+        .then((dims) => {
+          if (!active) return;
+          const existingCrop = editBannerConfig.imageCrop;
+          const initZoom = existingCrop?.zoom ? Math.max(1, Math.min(3, existingCrop.zoom)) : 1;
+          const frameW = 320;
+          const safeRatio = Math.max(
+            0.5,
+            Math.min(8, bannerAspectRatio || bannerTargetWidth / Math.max(1, bannerTargetHeight))
+          );
+          const frameH = Math.max(48, Math.min(180, Math.round(frameW / safeRatio)));
+          const targetScale = bannerTargetWidth / frameW;
+          const baseScale = Math.max(frameW / Math.max(1, dims.width), frameH / Math.max(1, dims.height));
+          const imgW = dims.width * baseScale * initZoom;
+          const imgH = dims.height * baseScale * initZoom;
+          let initPanX = 0;
+          let initPanY = 0;
+          if (existingCrop && targetScale > 0) {
+            initPanX = existingCrop.offsetX / targetScale + (imgW - frameW) / 2;
+            initPanY = existingCrop.offsetY / targetScale + (imgH - frameH) / 2;
+          }
+          setCropZoom(initZoom);
+          setCropPan({ x: initPanX, y: initPanY });
+          setBannerCropPending({
+            file: null,
+            objectUrl: editBannerConfig.src,
+            naturalWidth: dims.width,
+            naturalHeight: dims.height,
+            isAnimated: editBannerConfig.src.toLowerCase().includes(".gif"),
+          });
+        })
+        .catch(() => {
+          if (!active) return;
+          setError("Could not load banner image for editing.");
+        });
+    }
     apiFetch("/api/rpc/assets")
       .then(async (res) => {
         if (!res.ok) {
@@ -1332,7 +1371,14 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
                     <button
                       type="button"
                       disabled={uploading}
-                      onClick={() => clearBannerPending()}
+                      onClick={() => {
+                        if (bannerCropPending.file === null) {
+                          clearBannerPending();
+                          onClose();
+                        } else {
+                          clearBannerPending();
+                        }
+                      }}
                       className="px-3 py-1.5 rounded-lg bg-[#14141a] border border-[#282832] text-neutral-300 hover:text-white cursor-pointer disabled:opacity-50"
                       data-testid="banner-crop-cancel"
                     >
@@ -1341,7 +1387,20 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
                     <button
                       type="button"
                       disabled={uploading}
-                      onClick={() => void processUploadFile(bannerCropPending.file, m.imageCrop)}
+                      onClick={() => {
+                        if (bannerCropPending.file) {
+                          void processUploadFile(bannerCropPending.file, m.imageCrop);
+                        } else {
+                          onSelectMedia(bannerCropPending.objectUrl, {
+                            imageCrop: m.imageCrop,
+                            naturalWidth: bannerCropPending.naturalWidth,
+                            naturalHeight: bannerCropPending.naturalHeight,
+                            isAnimated: bannerCropPending.isAnimated,
+                          });
+                          clearBannerPending();
+                          onClose();
+                        }
+                      }}
                       className="px-3.5 py-1.5 rounded-lg bg-white text-black font-bold hover:bg-neutral-200 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                       data-testid="banner-crop-confirm"
                     >
